@@ -542,6 +542,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
           type="button"
           variant="outline"
           size="sm"
+          className="min-h-11"
           onClick={handleOpenAddModal}
           disabled={disabled || defects.length === 0}
         >
@@ -595,7 +596,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="min-h-11 min-w-11"
                         onClick={() => handleOpenEditPending(pending)}
                         aria-label={`Editar defecto ${pending.defect_label}`}
                       >
@@ -605,7 +606,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        className="min-h-11 min-w-11 text-destructive hover:text-destructive"
                         onClick={() => handleDeletePending(pending.tempId)}
                         disabled={deletingId === pending.tempId}
                         aria-label={`Eliminar defecto ${pending.defect_label}`}
@@ -667,7 +668,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="min-h-11 min-w-11"
                         onClick={() => handleOpenEditSaved(incident)}
                         aria-label={`Editar defecto ${incident.defect_name}`}
                       >
@@ -677,7 +678,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        className="min-h-11 min-w-11 text-destructive hover:text-destructive"
                         onClick={() => handleDeleteSaved(incident.id)}
                         disabled={deletingId === incident.id}
                         aria-label={`Eliminar defecto ${incident.defect_name}`}
@@ -713,7 +714,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                 }}
                 disabled={isSubmitting}
               >
-                <SelectTrigger id="defect-box"><SelectValue placeholder="Selecciona una caja..." /></SelectTrigger>
+                <SelectTrigger id="defect-box" className="min-h-11"><SelectValue placeholder="Selecciona una caja..." /></SelectTrigger>
                 <SelectContent>
                   {(isPendingMode ? pendingSerialBoxes : serialBoxes).map((box, index) => (
                     <SelectItem key={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : (box as ISerialNumber).id} value={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : String((box as ISerialNumber).id)}>
@@ -730,7 +731,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                 onValueChange={setSelectedDefectId}
                 disabled={isSubmitting}
               >
-                <SelectTrigger id="defect-catalog">
+                <SelectTrigger id="defect-catalog" className="min-h-11">
                   <SelectValue placeholder="Selecciona un defecto asociado..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -747,6 +748,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
             <div className="space-y-2">
               <Label htmlFor="quantity">Cantidad *</Label>
               <Input
+                className="min-h-11"
                 id="quantity"
                 type="number"
                 min="1"
@@ -794,7 +796,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="min-h-11 min-w-11"
                       onClick={handleRemoveFile}
                       disabled={isSubmitting}
                     >
@@ -807,10 +809,10 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                 </div>
               )}
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button type="button" variant="outline" onClick={() => cameraInputRef.current?.click()} disabled={isSubmitting}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => cameraInputRef.current?.click()} disabled={isSubmitting}>
                   <Camera className="h-4 w-4 mr-2" />Tomar foto
                 </Button>
-                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
                   <Upload className="h-4 w-4 mr-2" />Seleccionar imagen
                 </Button>
               </div>
@@ -838,6 +840,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
             <Button
               type="button"
               variant="outline"
+              className="min-h-11"
               onClick={() => setIsModalOpen(false)}
               disabled={isSubmitting}
             >
@@ -845,6 +848,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
             </Button>
             <Button
               type="button"
+              className="min-h-11"
               onClick={handleSubmit}
               disabled={
                 isSubmitting ||

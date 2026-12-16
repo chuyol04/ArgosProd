@@ -98,6 +98,39 @@ Estado: completada.
 - Los modales administrativos mejoraron su adaptación móvil, lectura de contenido largo y copia segura de contraseñas temporales.
 - Validación visual completada en 390 px y 1440 px sin desbordamiento horizontal; la validación integrada con roles y persistencia reales permanece separada al final de este documento.
 
+### UI/UX-7 — Experiencia diaria del Inspector
+
+Estado: implementación de Bloques 1 y 2 completada; pendiente validación productiva con datos reales por el usuario.
+
+- Priorizar el trabajo diario del Inspector con poca experiencia digital.
+- Reducir clics y hacer evidente qué acción sigue en Inicio, Reportes y Detalle.
+- Modernizar la interacción con fechas y horas sin cambiar sus contratos.
+- Guiar la captura de cajas, defectos y evidencias, especialmente en móvil.
+- Hacer inequívocos los estados pendiente, guardando, guardado y error recuperable.
+- Medir el flujo actual y validar la mejora con Inspectores representativos.
+
+Avance del Bloque 1:
+
+- Inicio diferencia “Mi trabajo de hoy” para Inspector y “Preparación y seguimiento” para Admin/Manager.
+- Supervisor se conserva como nombre operativo del rol técnico `Manager`.
+- Inspector puede abrir desde Inicio el reporte más reciente disponible o iniciar trabajo preparado.
+- Catálogos permanecen accesibles como consulta secundaria para Inspector.
+- Reportes muestra fecha, textos y acciones contextualizados por rol, y permite abrir un reporte indicado desde Inicio.
+- Inicio y Reportes fueron validados con sesiones autenticadas de Inspector y Manager en 390 px y 1440 px, sin desbordamiento horizontal.
+- La validación con filas locales pobladas requiere aplicar la migración existente de `inspection_mode`; el esquema no se alteró durante la revisión visual.
+- El contrato actual no registra `updated_at`; “más reciente” corresponde al primer reporte devuelto por la API, ordenado por ID descendente.
+
+Avance del Bloque 2:
+
+- Detalle quedó ordenado como contexto → jornada → horario → cajas/piezas → defectos/evidencia → revisión final.
+- El orden de enfoque de validaciones coincide con el recorrido visual.
+- Los tres alcances de guardado existentes se explican y conservan; no se modificaron contratos ni persistencia.
+- Controles modificados usan objetivos táctiles de 44 px y el formulario no introduce scroll anidado.
+- Validación autenticada aprobada en 390 px y 1440 px, sin desbordamiento horizontal.
+- TypeScript, ESLint focalizado, build Docker y suites completas (frontend 9/9, backend 34/34) aprobados.
+
+Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
+
 ### Alcance funcional separado
 
 `/inspections/create` contiene un formulario incompleto y no forma parte de las fases visuales. Requiere una decisión funcional antes de implementarlo o retirarlo.

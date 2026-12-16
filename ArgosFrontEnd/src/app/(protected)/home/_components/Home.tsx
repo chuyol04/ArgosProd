@@ -3,14 +3,17 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
-import { ClipboardCheck, FileText } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, FileText } from 'lucide-react';
 import Category from '@/app/(protected)/sitemap/_components/Category';
 import { toggleFavoriteRoute } from '@/app/(protected)/favorite-routes/actions/favorite-routes.actions';
 import { getFavoriteRoutes } from '@/app/(protected)/favorite-routes/data/favorite-routes.data';
 import { getVisibleCategories } from '@/app/(protected)/sitemap/data/sitemapData';
+import type { IInspectionReport } from '@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types';
 import { useUser } from '@/contexts/users/userContext';
 import PageContainer from '@/components/layout/PageContainer';
 import { Button } from '@/components/ui/button';
+import { isInspectorOnly } from '@/lib/constants/roles';
+import { formatDateDisplay } from '@/lib/dateTimeUtils';
 
 const WORKFLOW = [
     ['Reporte', 'Selecciona la instrucción de trabajo y crea el reporte.'],
@@ -20,7 +23,12 @@ const WORKFLOW = [
     ['Excel', 'Descarga el archivo desde el reporte.'],
 ];
 
-export default function Home() {
+type Props = {
+    latestReport: IInspectionReport | null;
+    latestReportUnavailable: boolean;
+};
+
+export default function Home({ latestReport, latestReportUnavailable }: Props) {
     const { user } = useUser();
     const [favoriteRouteIds, setFavoriteRouteIds] = useState<string[]>([]);
     const [favoritesLoading, setFavoritesLoading] = useState(true);
@@ -66,15 +74,65 @@ export default function Home() {
 
     if (!user) return null;
 
+    const inspectorView = isInspectorOnly(user.roles);
+    const latestReportUrl = latestReport
+        ? `/reportes-inspeccion?report_id=${latestReport.id}`
+        : latestReportUnavailable
+            ? '/reportes-inspeccion'
+            : '/reportes-inspeccion?new_report=1';
+
     return (
         <PageContainer className="space-y-8">
             <section className="grid overflow-hidden rounded-2xl border bg-card lg:grid-cols-2">
                 <div className="min-w-0 p-6 sm:p-8">
-                    <h1 className="break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Hola, {user.name || 'bienvenido'}</h1>
-                    <p className="mt-3 max-w-prose text-pretty text-base leading-7 text-muted-foreground">Consulta tus reportes o continúa con la captura de una inspección.</p>
+                    <p className="text-sm font-medium text-muted-foreground">Hola, {user.name || 'bienvenido'}</p>
+                    <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                        {inspectorView ? 'Mi trabajo de hoy' : 'Preparación y seguimiento'}
+                    </h1>
+                    <p className="mt-3 max-w-prose text-pretty text-base leading-7 text-muted-foreground">
+                        {inspectorView
+                            ? 'Continúa el reporte más reciente o inicia el trabajo que tu supervisor ya preparó.'
+                            : 'Prepara las instrucciones de trabajo y consulta el avance de las inspecciones.'}
+                    </p>
+                    {inspectorView && latestReport && (
+                        <div className="mt-5 border-t pt-5">
+                            <p className="text-sm font-semibold text-foreground">Reporte más reciente #{latestReport.id}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {latestReport.client_name} · {latestReport.part_name} · {formatDateDisplay(latestReport.start_date)}
+                            </p>
+                        </div>
+                    )}
+                    {inspectorView && latestReportUnavailable && (
+                        <p role="alert" className="mt-5 text-sm text-destructive">
+                            No pudimos consultar tu reporte más reciente. Abre Reportes para continuar.
+                        </p>
+                    )}
                     <div className="mt-6 flex flex-wrap gap-3">
-                        <Button asChild size="lg"><Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Reportes de inspección</Link></Button>
-                        <Button asChild variant="outline" size="lg"><Link href="/detalles-inspeccion/crear"><ClipboardCheck aria-hidden="true" />Capturar detalle</Link></Button>
+                        {inspectorView ? (
+                            <>
+                                <Button asChild size="lg" className="min-h-11">
+                                    <Link href={latestReportUrl}>
+                                        <ClipboardCheck aria-hidden="true" />
+                                        {latestReport ? 'Continuar captura' : latestReportUnavailable ? 'Ver reportes' : 'Iniciar trabajo preparado'}
+                                        <ArrowRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                                {!latestReportUnavailable && (
+                                    <Button asChild variant="outline" size="lg" className="min-h-11">
+                                        <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes</Link>
+                                    </Button>
+                                )}
+                            </>
+                        ) : (
+                            <>
+                                <Button asChild size="lg" className="min-h-11">
+                                    <Link href="/instrucciones-trabajo"><ClipboardCheck aria-hidden="true" />Preparar instrucciones</Link>
+                                </Button>
+                                <Button asChild variant="outline" size="lg" className="min-h-11">
+                                    <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes activos</Link>
+                                </Button>
+                            </>
+                        )}
                     </div>
                 </div>
                 <div className="relative aspect-[1917/821] self-center bg-slate-900">
@@ -98,9 +156,21 @@ export default function Home() {
                 )}
             </section>
 
-            <div className="grid items-start gap-6 lg:grid-cols-2">
-                {categories.filter((category) => category.name !== 'Operación').map((category) => <Category key={category.name} {...category} showStars={false} />)}
-            </div>
+            {inspectorView ? (
+                <details className="rounded-xl border bg-card p-4 sm:p-5">
+                    <summary className="cursor-pointer rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        Consulta y referencia
+                    </summary>
+                    <p className="mt-2 text-sm text-muted-foreground">Consulta instrucciones, clientes, servicios, piezas y defectos sin modificar su configuración.</p>
+                    <div className="mt-4 grid items-start gap-6 lg:grid-cols-2">
+                        {categories.filter((category) => category.name !== 'Operación').map((category) => <Category key={category.name} {...category} showStars={false} />)}
+                    </div>
+                </details>
+            ) : (
+                <div className="grid items-start gap-6 lg:grid-cols-2">
+                    {categories.filter((category) => category.name !== 'Operación').map((category) => <Category key={category.name} {...category} showStars={false} />)}
+                </div>
+            )}
 
             <details className="rounded-xl border bg-card p-4 sm:p-5">
                 <summary className="cursor-pointer rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">¿Cómo se completa una inspección?</summary>

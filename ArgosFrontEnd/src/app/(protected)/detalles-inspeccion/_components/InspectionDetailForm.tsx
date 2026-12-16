@@ -58,13 +58,13 @@ type RequiredField =
   | "end_time";
 
 const REQUIRED_FIELD_ORDER: RequiredField[] = [
-  "serial_numbers",
   "inspector_id",
   "shift",
   "inspection_date",
   "manufacture_date",
   "start_time",
   "end_time",
+  "serial_numbers",
 ];
 
 function validateFormData(
@@ -465,7 +465,7 @@ export default function InspectionDetailForm({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <Button variant="ghost" size="icon" className="shrink-0" onClick={() => router.back()} aria-label="Volver a reportes">
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" onClick={() => router.back()} aria-label="Volver a reportes">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0 space-y-1">
@@ -487,6 +487,7 @@ export default function InspectionDetailForm({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-h-11"
                   onClick={() => {
                     setTouched({});
                     setSubmitAttempted(false);
@@ -498,7 +499,7 @@ export default function InspectionDetailForm({
                 </Button>
               )}
               {canDelete && (
-                <Button variant="destructive" size="sm" onClick={handleDelete} disabled={isPending}>
+                <Button variant="destructive" size="sm" className="min-h-11" onClick={handleDelete} disabled={isPending}>
                   <Trash2 className="mr-1.5 h-4 w-4" />
                   Eliminar
                 </Button>
@@ -506,16 +507,10 @@ export default function InspectionDetailForm({
             </>
           )}
           {!isReadOnly && (
-            <>
-              <Button variant="outline" size="sm" onClick={handleCancel} disabled={isPending}>
-                <X className="mr-1.5 h-4 w-4" />
-                Cancelar
-              </Button>
-              <Button size="sm" onClick={handleSave} disabled={isPending}>
-                <Save className="mr-1.5 h-4 w-4" />
-                {isPending ? "Guardando..." : "Guardar detalle"}
-              </Button>
-            </>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={handleCancel} disabled={isPending}>
+              <X className="mr-1.5 h-4 w-4" />
+              Cancelar
+            </Button>
           )}
         </div>
       </div>
@@ -565,7 +560,7 @@ export default function InspectionDetailForm({
               value={formData.inspection_report_id ? String(formData.inspection_report_id) : ""}
               onValueChange={(val) => handleInputChange("inspection_report_id", Number(val))}
             >
-              <SelectTrigger className="w-full" aria-label="Reporte de inspección">
+              <SelectTrigger className="min-h-11 w-full" aria-label="Reporte de inspección">
                 <SelectValue placeholder="Seleccione un reporte" />
               </SelectTrigger>
               <SelectContent>
@@ -619,32 +614,13 @@ export default function InspectionDetailForm({
         </div>
       )}
 
-      {/* Identification Section */}
+      {/* Jornada */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Identificación</CardTitle>
+          <CardTitle className="text-base font-semibold">1. Jornada</CardTitle>
+          <p className="text-sm text-muted-foreground">Confirma quién realiza la inspección, el turno y las fechas de esta captura.</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Every serial is stored together with its corresponding lot. */}
-          <div ref={setFieldRef("serial_numbers")} className="space-y-1.5">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Número de serie o lote *
-            </p>
-            <SerialNumbersInput
-              inspectionDetailId={detail?.id ?? null}
-              disabled={isReadOnly || !canEdit}
-              canDelete={canDelete}
-              error={showError("serial_numbers")}
-              pendingValues={formData.serial_lots ?? []}
-              onPendingValuesChange={handlePendingSerialsChange}
-              initialSerialNumbers={detail?.serial_numbers ?? []}
-              onCountChange={setSavedSerialNumbersCount}
-              onTotalsChange={handleSerialTotalsChange}
-              onSerialsChange={setSerialBoxes}
-            />
-          </div>
-
-          {/* Inspector and Shift */}
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
             <FormField
               label="Inspector *"
@@ -661,7 +637,7 @@ export default function InspectionDetailForm({
                 }}
               >
                 <SelectTrigger
-                  className="w-full"
+                  className="min-h-11 w-full"
                   onBlur={() => handleBlurField("inspector_id")}
                   aria-invalid={!!showError("inspector_id")}
                 >
@@ -695,6 +671,7 @@ export default function InspectionDetailForm({
               fieldRef={setFieldRef("shift")}
             >
               <Input
+                className="min-h-11"
                 type="number"
                 min="0"
                 inputMode="numeric"
@@ -706,58 +683,64 @@ export default function InspectionDetailForm({
               />
             </FormField>
           </div>
+
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <FormField
+              label="Fecha de inspección *"
+              value={formatDate(detail?.inspection_date || null)}
+              isReadOnly={isReadOnly}
+              error={showError("inspection_date")}
+              fieldRef={setFieldRef("inspection_date")}
+            >
+              <Input
+                className="min-h-11"
+                type="date"
+                value={formData.inspection_date || ""}
+                onChange={(e) => handleInputChange("inspection_date", e.target.value)}
+                onBlur={() => handleBlurField("inspection_date")}
+                aria-invalid={!!showError("inspection_date")}
+              />
+            </FormField>
+
+            <FormField
+              label="Fecha de manufactura *"
+              value={formatDate(detail?.manufacture_date || null)}
+              isReadOnly={isReadOnly}
+              error={showError("manufacture_date")}
+              fieldRef={setFieldRef("manufacture_date")}
+            >
+              <Input
+                className="min-h-11"
+                type="date"
+                value={formData.manufacture_date || ""}
+                onChange={(e) => handleInputChange("manufacture_date", e.target.value)}
+                onBlur={() => handleBlurField("manufacture_date")}
+                aria-invalid={!!showError("manufacture_date")}
+              />
+            </FormField>
+
+            <FormField label="Semana (automática)" value={detail?.week} isReadOnly={isReadOnly}>
+              <Input
+                className="min-h-11"
+                type="number"
+                min="1"
+                value={formData.week ?? ""}
+                readOnly
+                disabled
+                placeholder="Se calcula con la fecha"
+              />
+            </FormField>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Dates and Times Section */}
+      {/* Horario */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Fechas y Tiempos</CardTitle>
+          <CardTitle className="text-base font-semibold">2. Horario</CardTitle>
+          <p className="text-sm text-muted-foreground">Registra el inicio y fin; las horas trabajadas se calculan automáticamente.</p>
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-          <FormField
-            label="Fecha de Inspección *"
-            value={formatDate(detail?.inspection_date || null)}
-            isReadOnly={isReadOnly}
-            error={showError("inspection_date")}
-            fieldRef={setFieldRef("inspection_date")}
-          >
-            <Input
-              type="date"
-              value={formData.inspection_date || ""}
-              onChange={(e) => handleInputChange("inspection_date", e.target.value)}
-              onBlur={() => handleBlurField("inspection_date")}
-              aria-invalid={!!showError("inspection_date")}
-            />
-          </FormField>
-
-          <FormField
-            label="Fecha de Manufactura *"
-            value={formatDate(detail?.manufacture_date || null)}
-            isReadOnly={isReadOnly}
-            error={showError("manufacture_date")}
-            fieldRef={setFieldRef("manufacture_date")}
-          >
-            <Input
-              type="date"
-              value={formData.manufacture_date || ""}
-              onChange={(e) => handleInputChange("manufacture_date", e.target.value)}
-              onBlur={() => handleBlurField("manufacture_date")}
-              aria-invalid={!!showError("manufacture_date")}
-            />
-          </FormField>
-
-          <FormField label="Semana (automática)" value={detail?.week} isReadOnly={isReadOnly}>
-            <Input
-              type="number"
-              min="1"
-              value={formData.week ?? ""}
-              readOnly
-              disabled
-              placeholder="Se calcula con la fecha"
-            />
-          </FormField>
-
           <FormField
             label="Hora de Inicio *"
             value={formatTime(detail?.start_time || null)}
@@ -766,6 +749,7 @@ export default function InspectionDetailForm({
             fieldRef={setFieldRef("start_time")}
           >
             <Input
+              className="min-h-11"
               type="time"
               step={60}
               lang="es-MX"
@@ -784,6 +768,7 @@ export default function InspectionDetailForm({
             fieldRef={setFieldRef("end_time")}
           >
             <Input
+              className="min-h-11"
               type="time"
               step={60}
               lang="es-MX"
@@ -799,6 +784,7 @@ export default function InspectionDetailForm({
               multiplica por colaboradores). */}
           <FormField label="Horas Trabajadas" value={detail?.hours} isReadOnly={isReadOnly}>
             <Input
+              className="min-h-11"
               type="text"
               value={computedHours ?? ""}
               readOnly
@@ -809,120 +795,45 @@ export default function InspectionDetailForm({
         </CardContent>
       </Card>
 
-      {/* Totals are derived from the manually captured values of each box. */}
+      {/* Cajas y piezas */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Conteo de Piezas</CardTitle>
+          <CardTitle className="text-base font-semibold">3. Cajas y piezas</CardTitle>
+          <p className="text-sm text-muted-foreground">Agrega cada serie o lote y captura sus cantidades antes de registrar defectos.</p>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-          <FormField
-            label="Inspeccionadas"
-            value={formData.inspected_pieces ?? 0}
-            isReadOnly
-            valueClassName="text-base"
-          >
-          </FormField>
-
-          <FormField
-            label="Aceptadas"
-            value={formData.accepted_pieces ?? 0}
-            isReadOnly
-            valueClassName="text-base text-green-600"
-          >
-          </FormField>
-
-          <FormField
-            label="Rechazadas"
-            value={formData.rejected_pieces ?? 0}
-            isReadOnly
-            valueClassName="text-base text-red-600"
-          >
-          </FormField>
-
-          <FormField
-            label="Retrabajadas"
-            value={formData.reworked_pieces ?? 0}
-            isReadOnly
-            valueClassName="text-base text-yellow-600"
-          >
-          </FormField>
-
-        </CardContent>
-      </Card>
-
-      {/* Rate de Inspección: horas TEÓRICAS esperadas según el rate (piezas/hora)
-          configurado en la instrucción de trabajo de esta pieza/servicio. No debe
-          confundirse con "Horas Trabajadas" (horas reales de hora_inicio/hora_fin). */}
-      {(detail || formData.inspection_report_id > 0) && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">Modalidad de Inspección</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {inspectionMode === "full_time" ? (
-              <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                <div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Modalidad</p><p className="text-sm font-medium">Full time</p></div>
-                <div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Horas calculadas</p><p className="text-sm font-medium">{(computedHours ?? 0).toFixed(2)} horas</p></div>
-              </div>
-            ) : inspectionRate == null ? (
-              <p className="text-sm text-muted-foreground">Rate no configurado</p>
-            ) : inspectionRate === 0 ? (
-              <p className="text-sm text-muted-foreground">Rate no válido</p>
-            ) : (
-              <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Rate Establecido
-                  </p>
-                  <p className="text-sm font-medium text-foreground">
-                    {inspectionRate} piezas por hora
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Piezas Inspeccionadas
-                  </p>
-                  <p className="text-sm font-medium text-foreground">{formData.inspected_pieces ?? 0}</p>
-                </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Horas Estimadas por Rate
-                  </p>
-                  <p className="text-sm font-medium text-foreground">
-                    {(estimatedHoursByRate ?? 0).toFixed(2)} horas
-                  </p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Comments Section */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Comentarios</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isReadOnly ? (
-            <p className="whitespace-pre-wrap text-sm text-foreground">
-              {detail?.comments || "Sin comentarios"}
+        <CardContent className="space-y-5">
+          <div ref={setFieldRef("serial_numbers")} className="space-y-1.5">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Número de serie o lote *
             </p>
-          ) : (
-            <Textarea
-              placeholder="Comentarios adicionales..."
-              value={formData.comments || ""}
-              onChange={(e) => handleInputChange("comments", e.target.value)}
-              rows={4}
+            <SerialNumbersInput
+              inspectionDetailId={detail?.id ?? null}
+              disabled={isReadOnly || !canEdit}
+              canDelete={canDelete}
+              error={showError("serial_numbers")}
+              pendingValues={formData.serial_lots ?? []}
+              onPendingValuesChange={handlePendingSerialsChange}
+              initialSerialNumbers={detail?.serial_numbers ?? []}
+              onCountChange={setSavedSerialNumbersCount}
+              onTotalsChange={handleSerialTotalsChange}
+              onSerialsChange={setSerialBoxes}
             />
-          )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-4" aria-live="polite">
+            <FormField label="Inspeccionadas" value={formData.inspected_pieces ?? 0} isReadOnly valueClassName="text-base" />
+            <FormField label="Aceptadas" value={formData.accepted_pieces ?? 0} isReadOnly valueClassName="text-base text-green-600" />
+            <FormField label="Rechazadas" value={formData.rejected_pieces ?? 0} isReadOnly valueClassName="text-base text-red-600" />
+            <FormField label="Retrabajadas" value={formData.reworked_pieces ?? 0} isReadOnly valueClassName="text-base text-yellow-600" />
+          </div>
         </CardContent>
       </Card>
 
-      {/* Defects Section */}
+      {/* Defectos y evidencia */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">Defectos</CardTitle>
+          <CardTitle className="text-base font-semibold">4. Defectos y evidencia</CardTitle>
+          <p className="text-sm text-muted-foreground">Distribuye las piezas rechazadas por caja y agrega una fotografía cuando corresponda.</p>
         </CardHeader>
         <CardContent className="space-y-3">
           {defectsMismatch && (
@@ -947,20 +858,64 @@ export default function InspectionDetailForm({
         </CardContent>
       </Card>
 
-      {!isReadOnly && (
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold">Finaliza la captura</p>
-              <p className="text-muted-foreground mt-1 text-sm">Revisa cajas, cantidades y defectos antes de guardar el detalle.</p>
+      {/* Revisión final */}
+      <Card className={!isReadOnly ? "border-primary/30 bg-primary/5" : undefined}>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-semibold">5. Revisión final</CardTitle>
+          <p className="text-sm text-muted-foreground">Comprueba el resumen y agrega una nota antes de terminar.</p>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-live="polite">
+            <div><p className="text-xs text-muted-foreground">Cajas</p><p className="text-base font-semibold">{serialNumbersCount}</p></div>
+            <div><p className="text-xs text-muted-foreground">Inspeccionadas</p><p className="text-base font-semibold">{formData.inspected_pieces ?? 0}</p></div>
+            <div><p className="text-xs text-muted-foreground">Rechazadas</p><p className="text-base font-semibold text-red-600">{rejectedPieces}</p></div>
+            <div><p className="text-xs text-muted-foreground">En defectos</p><p className="text-base font-semibold">{defectsTotalQuantity}</p></div>
+          </div>
+
+          {(detail || formData.inspection_report_id > 0) && (
+            <div className="border-t pt-4">
+              <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Modalidad de inspección</p>
+              {inspectionMode === "full_time" ? (
+                <div className="grid grid-cols-2 gap-4">
+                  <div><p className="text-xs text-muted-foreground">Modalidad</p><p className="text-sm font-medium">Full time</p></div>
+                  <div><p className="text-xs text-muted-foreground">Horas calculadas</p><p className="text-sm font-medium">{(computedHours ?? 0).toFixed(2)} horas</p></div>
+                </div>
+              ) : inspectionRate == null ? (
+                <p className="text-sm text-muted-foreground">Rate no configurado</p>
+              ) : inspectionRate === 0 ? (
+                <p className="text-sm text-muted-foreground">Rate no válido</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  <div><p className="text-xs text-muted-foreground">Rate establecido</p><p className="text-sm font-medium">{inspectionRate} piezas por hora</p></div>
+                  <div><p className="text-xs text-muted-foreground">Piezas inspeccionadas</p><p className="text-sm font-medium">{formData.inspected_pieces ?? 0}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Horas estimadas</p><p className="text-sm font-medium">{(estimatedHoursByRate ?? 0).toFixed(2)} horas</p></div>
+                </div>
+              )}
             </div>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="outline" onClick={handleCancel} disabled={isPending}>Cancelar</Button>
-              <Button onClick={handleSave} disabled={isPending} aria-busy={isPending}><Save className="mr-2 h-4 w-4" />{isPending ? "Guardando..." : "Guardar detalle"}</Button>
+          )}
+
+          <div className="space-y-2 border-t pt-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Comentarios</p>
+            {isReadOnly ? (
+              <p className="whitespace-pre-wrap text-sm text-foreground">{detail?.comments || "Sin comentarios"}</p>
+            ) : (
+              <Textarea
+                className="min-h-24"
+                placeholder="Agrega una observación si es necesaria..."
+                value={formData.comments || ""}
+                onChange={(e) => handleInputChange("comments", e.target.value)}
+                rows={4}
+              />
+            )}
+          </div>
+          {!isReadOnly && (
+            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+              <Button variant="outline" className="min-h-11" onClick={handleCancel} disabled={isPending}>Cancelar</Button>
+              <Button className="min-h-11" onClick={handleSave} disabled={isPending} aria-busy={isPending}><Save className="mr-2 h-4 w-4" />{isPending ? "Guardando..." : "Guardar detalle"}</Button>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

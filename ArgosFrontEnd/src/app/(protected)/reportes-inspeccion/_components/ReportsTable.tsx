@@ -1,7 +1,7 @@
 "use client";
 
 import { IInspectionReportsResponse } from "@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,6 +37,7 @@ import { deleteInspectionReport } from "@/app/(protected)/reportes-inspeccion/ac
 import PageContainer from "@/components/layout/PageContainer";
 import { useUser } from "@/contexts/users/userContext";
 import { isInspectorOnly } from "@/lib/constants/roles";
+import { formatDateDisplay } from "@/lib/dateTimeUtils";
 
 type ModalMode = "create" | "edit" | "view";
 
@@ -46,7 +47,8 @@ type Props = {
 
 export default function ReportsTable({ initialData }: Props) {
   const { user } = useUser();
-  const canDelete = !isInspectorOnly(user?.roles ?? []);
+  const inspectorView = isInspectorOnly(user?.roles ?? []);
+  const canDelete = !inspectorView;
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode>("create");
@@ -55,7 +57,10 @@ export default function ReportsTable({ initialData }: Props) {
   const [qSearch] = useUrlString("search");
   const [qLimit] = useUrlInt("limit", 10);
   const [qPage, setQPage] = useUrlInt("page", 1);
+  const [qReportId] = useUrlInt("report_id", 0);
+  const [qNewReport] = useUrlInt("new_report", 0);
   const setUrlParams = useUrlParams();
+  const openedFromUrl = useRef<string | null>(null);
 
   // Local draft so typing stays instant - the URL (and the server refetch it
   // triggers) only updates after the user pauses, instead of on every keystroke.
@@ -68,6 +73,25 @@ export default function ReportsTable({ initialData }: Props) {
     }, 350);
     return () => clearTimeout(timeout);
   }, [qSearch, searchInput, setUrlParams]);
+
+  useEffect(() => {
+    const target = qReportId > 0 ? `report:${qReportId}` : qNewReport === 1 ? "create" : null;
+    if (!target) {
+      openedFromUrl.current = null;
+      return;
+    }
+    if (openedFromUrl.current === target) return;
+
+    openedFromUrl.current = target;
+    if (qReportId > 0) {
+      setSelectedId(qReportId);
+      setModalMode("view");
+    } else {
+      setSelectedId(null);
+      setModalMode("create");
+    }
+    setModalOpen(true);
+  }, [qNewReport, qReportId]);
 
   const handleSearch = () => {
     setUrlParams({ search: searchInput || null, page: null });
@@ -111,6 +135,14 @@ export default function ReportsTable({ initialData }: Props) {
     setModalOpen(true);
   };
 
+  const handleModalOpenChange = (open: boolean) => {
+    setModalOpen(open);
+    if (!open && openedFromUrl.current) {
+      openedFromUrl.current = null;
+      setUrlParams({ report_id: null, new_report: null });
+    }
+  };
+
   const handleDelete = async (id: number) => {
     if (!confirm("¿Estás seguro de que deseas eliminar este reporte de inspección?")) return;
     const result = await deleteInspectionReport(id);
@@ -125,12 +157,18 @@ export default function ReportsTable({ initialData }: Props) {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
             <p className="text-primary text-xs font-semibold uppercase tracking-[0.16em]">Operación</p>
-            <h1 className="text-foreground text-2xl font-bold text-balance lg:text-3xl">Reportes de inspección</h1>
-            <p className="text-muted-foreground max-w-2xl text-sm">Crea el reporte base y continúa con la captura de cajas, piezas y defectos.</p>
+            <h1 className="text-foreground text-2xl font-bold text-balance lg:text-3xl">
+              {inspectorView ? "Mi trabajo de inspección" : "Reportes de inspección"}
+            </h1>
+            <p className="text-muted-foreground max-w-2xl text-sm">
+              {inspectorView
+                ? "Continúa una captura reciente o inicia el trabajo que tu supervisor ya preparó."
+                : "Prepara el reporte base y supervisa la captura de cajas, piezas y defectos."}
+            </p>
           </div>
-          <Button className="w-full sm:w-auto" onClick={() => openModal("create")}>
+          <Button className="min-h-11 w-full sm:w-auto" onClick={() => openModal("create")}>
             <Plus className="mr-2 h-4 w-4" />
-            Nuevo reporte
+            {inspectorView ? "Iniciar trabajo preparado" : "Nuevo reporte"}
           </Button>
         </div>
 
@@ -151,12 +189,12 @@ export default function ReportsTable({ initialData }: Props) {
                 <Input
                   id="search"
                   placeholder="Buscar por pieza, servicio o cliente..."
-                  className="min-w-0 flex-1"
+                  className="min-h-11 min-w-0 flex-1"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 />
-                <Button type="button" variant="outline" size="icon" onClick={handleSearch} aria-label="Buscar reportes">
+                <Button type="button" variant="outline" size="icon" className="size-11" onClick={handleSearch} aria-label="Buscar reportes">
                   <Search className="h-4 w-4" />
                 </Button>
               </div>
@@ -182,6 +220,9 @@ export default function ReportsTable({ initialData }: Props) {
                   <th className="text-muted-foreground p-3 text-left text-xs font-medium lg:p-4 lg:text-sm">
                     Cliente
                   </th>
+                  <th className="text-muted-foreground p-3 text-left text-xs font-medium lg:p-4 lg:text-sm">
+                    Fecha
+                  </th>
                   <th className="text-muted-foreground p-3 text-left text-xs font-medium lg:p-4 lg:text-sm">Captura</th>
                   <th className="text-muted-foreground p-3 text-center text-xs font-medium lg:p-4 lg:text-sm">
                     Acciones
@@ -206,13 +247,16 @@ export default function ReportsTable({ initialData }: Props) {
                     <td className="text-card-foreground p-3 text-xs lg:p-4 lg:text-sm">
                       {record.client_name}
                     </td>
+                    <td className="text-card-foreground p-3 text-xs lg:p-4 lg:text-sm">
+                      {formatDateDisplay(record.start_date)}
+                    </td>
                     <td className="p-3 lg:p-4">
                       <p className="text-card-foreground text-xs font-medium lg:text-sm">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas</p>
                       <p className="text-muted-foreground mt-0.5 text-xs">{record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
                     </td>
                     <td className="p-3 text-center lg:p-4">
                       <div className="flex items-center justify-center gap-1">
-                        <Button variant="outline" size="sm" onClick={() => openModal("view", record.id)}>Abrir<ArrowRight className="ml-1.5 h-4 w-4" /></Button>
+                        <Button variant="outline" size="sm" className="min-h-11" onClick={() => openModal("view", record.id)}>{inspectorView ? "Continuar" : "Abrir"}<ArrowRight className="ml-1.5 h-4 w-4" /></Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Más acciones para el reporte ${record.id}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -227,7 +271,7 @@ export default function ReportsTable({ initialData }: Props) {
                 ))}
                 {tableRows.length === 0 && (
                   <tr>
-                    <td className="text-muted-foreground p-8 text-center text-sm" colSpan={6}>
+                    <td className="text-muted-foreground p-8 text-center text-sm" colSpan={7}>
                       No hay reportes que coincidan con la búsqueda.
                     </td>
                   </tr>
@@ -258,11 +302,14 @@ export default function ReportsTable({ initialData }: Props) {
                   <p className="text-muted-foreground mt-1 text-xs">
                     Cliente: {record.client_name}
                   </p>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Fecha: {formatDateDisplay(record.start_date)}
+                  </p>
                   <p className="text-foreground mt-3 text-xs font-medium">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas · {record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label={`Más acciones para el reporte ${record.id}`}>
+                    <Button variant="ghost" size="icon" className="size-11" aria-label={`Más acciones para el reporte ${record.id}`}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -287,16 +334,16 @@ export default function ReportsTable({ initialData }: Props) {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              <Button variant="outline" className="w-full justify-between" onClick={() => openModal("view", record.id)}>
-                Ver reporte y continuar<ArrowRight className="h-4 w-4" />
+              <Button variant="outline" className="min-h-11 w-full justify-between" onClick={() => openModal("view", record.id)}>
+                {inspectorView ? "Continuar captura" : "Ver reporte"}<ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           ))}
           {tableRows.length === 0 && (
             <div className="border-border bg-muted/20 rounded-lg border border-dashed p-8 text-center">
               <p className="text-foreground text-sm font-medium">No hay reportes disponibles</p>
-              <p className="text-muted-foreground mt-1 text-sm">Crea un reporte para comenzar la captura de inspección.</p>
-              <Button className="mt-4" onClick={() => openModal("create")}><Plus className="mr-2 h-4 w-4" />Nuevo reporte</Button>
+              <p className="text-muted-foreground mt-1 text-sm">{inspectorView ? "Inicia el trabajo que tu supervisor ya preparó." : "Crea un reporte para comenzar la captura de inspección."}</p>
+              <Button className="mt-4 min-h-11" onClick={() => openModal("create")}><Plus className="mr-2 h-4 w-4" />{inspectorView ? "Iniciar trabajo" : "Nuevo reporte"}</Button>
             </div>
           )}
         </div>
@@ -361,7 +408,7 @@ export default function ReportsTable({ initialData }: Props) {
         <ReportModal
           reportId={selectedId}
           open={modalOpen}
-          onOpenChange={setModalOpen}
+          onOpenChange={handleModalOpenChange}
           mode={modalMode}
         />
       </div>
