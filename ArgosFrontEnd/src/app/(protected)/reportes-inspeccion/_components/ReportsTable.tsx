@@ -82,6 +82,7 @@ export default function ReportsTable({ initialData }: Props) {
   useEffect(() => {
     const target = qReportId > 0 ? `report:${qReportId}` : qNewReport === 1 ? "create" : null;
     if (!target) {
+      if (openedFromUrl.current) setModalOpen(false);
       openedFromUrl.current = null;
       return;
     }

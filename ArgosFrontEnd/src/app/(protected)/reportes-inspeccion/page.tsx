@@ -1,5 +1,7 @@
 import { fetchInspectionReports } from "@/app/(protected)/reportes-inspeccion/data/reportes-inspeccion.data";
 import ReportsTable from "@/app/(protected)/reportes-inspeccion/_components/ReportsTable";
+import { cookies } from "next/headers";
+import { ACTIVE_CLIENT_COOKIE } from "@/lib/clientScope";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +27,6 @@ export default async function ReportesInspeccionPage({ searchParams }: Props) {
     page,
   });
 
-  return <ReportsTable initialData={initialData} />;
+  const activeClient = (await cookies()).get(ACTIVE_CLIENT_COOKIE)?.value ?? "all";
+  return <ReportsTable key={activeClient} initialData={initialData} />;
 }

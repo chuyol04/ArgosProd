@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -75,43 +76,59 @@ export default function ReportModal({
   const [loading, setLoading] = useState(false);
   const [workInstructionsLoading, setWorkInstructionsLoading] = useState(false);
   const [workInstructionsError, setWorkInstructionsError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ message: string; status?: number } | null>(null);
+  const [reportAttempt, setReportAttempt] = useState(0);
+  const [instructionsAttempt, setInstructionsAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // Reset form
   const resetForm = () => {
+    setLoading(false);
     setWorkInstructionId("");
     setStartDate("");
     setProblem("");
     setInspectionDetails([]);
     setReportDetails(null);
     setError(null);
+    setLoadError(null);
   };
 
-  const loadWorkInstructions = useCallback(async () => {
-    setWorkInstructionsLoading(true);
-    setWorkInstructionsError(null);
-    const result = await fetchWorkInstructionsForSelect();
-    setWorkInstructions(result.options);
-    setWorkInstructionsError(result.error || null);
-    setWorkInstructionsLoading(false);
-  }, []);
-
-  // Load work instructions for dropdown (only for create/edit modes)
   useEffect(() => {
     if (open && !isViewMode) {
-      void loadWorkInstructions();
+      let active = true;
+      setWorkInstructions([]);
+      setWorkInstructionsLoading(true);
+      setWorkInstructionsError(null);
+      fetchWorkInstructionsForSelect()
+        .then((result) => {
+          if (!active) return;
+          setWorkInstructions(result.options);
+          setWorkInstructionsError(result.error || null);
+        })
+        .catch(() => {
+          if (active) setWorkInstructionsError("No fue posible cargar las instrucciones de trabajo.");
+        })
+        .finally(() => {
+          if (active) setWorkInstructionsLoading(false);
+        });
+      return () => { active = false; };
     }
-  }, [open, isViewMode, loadWorkInstructions]);
+  }, [open, isViewMode, reportId, instructionsAttempt]);
 
   // Load report data when editing or viewing
   useEffect(() => {
     if (open && reportId && !isCreateMode) {
+      let active = true;
       setLoading(true);
       setError(null);
+      setLoadError(null);
+      setReportDetails(null);
+      setInspectionDetails([]);
       getInspectionReportDetails(reportId)
         .then((result) => {
-          if (result.success && result.data) {
+          if (!active) return;
+          if (result.success && result.data && result.data.report.id === reportId) {
             const { report, inspections } = result.data;
             setReportDetails(result.data);
             setWorkInstructionId(String(report.work_instruction_id));
@@ -119,17 +136,18 @@ export default function ReportModal({
             setProblem(report.problem || "");
             setInspectionDetails(inspections || []);
           } else {
-            setError(result.error || "Error al cargar detalles");
+            setLoadError({ message: result.error || "No fue posible cargar el reporte.", status: result.status });
           }
         })
         .catch(() => {
-          setError("Error al cargar detalles");
+          if (active) setLoadError({ message: "No fue posible cargar el reporte." });
         })
-        .finally(() => setLoading(false));
+        .finally(() => { if (active) setLoading(false); });
+      return () => { active = false; };
     } else if (open && isCreateMode) {
       resetForm();
     }
-  }, [open, reportId, isCreateMode]);
+  }, [open, reportId, isCreateMode, reportAttempt]);
 
   // Reset when modal closes
   useEffect(() => {
@@ -147,6 +165,7 @@ export default function ReportModal({
   };
 
   const handleSubmit = () => {
+    if (isEditMode && reportDetails?.report.id !== reportId) return;
     setError(null);
     if (!workInstructionId || !startDate) {
       setError("Selecciona una instrucción de trabajo y una fecha de inicio.");
@@ -160,33 +179,39 @@ export default function ReportModal({
         problem: problem || undefined,
       };
 
-      if (isEditMode && reportId) {
-        const result = await updateInspectionReport(reportId, data);
-        if (result.success) onOpenChange(false);
-        else setError(result.error || "No fue posible guardar los cambios.");
-        return;
-      }
+      try {
+        if (isEditMode && reportId) {
+          const result = await updateInspectionReport(reportId, data);
+          if (result.success) onOpenChange(false);
+          else setError(result.error || "No fue posible guardar los cambios.");
+          return;
+        }
 
-      const result = await createInspectionReport(data);
-      if (result.success && result.id) {
-        onOpenChange(false);
-        router.push(`/detalles-inspeccion/crear?report_id=${result.id}`);
-      } else setError(result.error || "No fue posible crear el reporte.");
+        const result = await createInspectionReport(data);
+        if (result.success && result.id) {
+          onOpenChange(false);
+          router.push(`/detalles-inspeccion/crear?report_id=${result.id}`);
+        } else setError(result.error || "No fue posible crear el reporte.");
+      } catch {
+        setError("No fue posible guardar los cambios. Inténtalo de nuevo.");
+      }
     });
   };
 
   const handleViewInspectionDetail = (detailId: number) => {
+    if (reportDetails?.report.id !== reportId) return;
     onOpenChange(false);
     router.push(`/detalles-inspeccion/${detailId}`);
   };
 
   const handleCreateInspectionDetail = () => {
+    if (!reportId || reportDetails?.report.id !== reportId) return;
     onOpenChange(false);
     router.push(`/detalles-inspeccion/crear?report_id=${reportId}`);
   };
 
   const handleExportToExcel = () => {
-    if (!reportId) return;
+    if (!reportId || reportDetails?.report.id !== reportId) return;
     // Open the export endpoint in a new tab - browser will download the file
     window.open(`/api/reports/${reportId}/export`, "_blank");
   };
@@ -202,7 +227,7 @@ export default function ReportModal({
     }
   };
 
-  const report = reportDetails?.report;
+  const report = reportDetails?.report.id === reportId ? reportDetails.report : undefined;
   const selectedWorkInstruction = useMemo(
     () => workInstructions.find((workInstruction) => String(workInstruction.id) === workInstructionId),
     [workInstructionId, workInstructions]
@@ -220,10 +245,21 @@ export default function ReportModal({
           </DialogHeader>
         </div>
 
-        {loading ? (
+        {!isCreateMode && (loading || (!report && !loadError)) ? (
           <div className="flex items-center justify-center py-16" role="status">
             <Loader2 className="h-8 w-8 animate-spin" />
             <span className="sr-only">Cargando reporte</span>
+          </div>
+        ) : loadError && !isCreateMode ? (
+          <div className="mx-6 my-4 rounded-lg bg-destructive/10 p-4 text-sm text-destructive" role="alert">
+            <p>{loadError.message}</p>
+            {loadError.status === 401 ? (
+              <Button asChild variant="outline" className="mt-4 min-h-11"><Link href="/login">Iniciar sesión de nuevo</Link></Button>
+            ) : loadError.status === 403 || loadError.status === 404 ? (
+              <p className="mt-2">Comprueba el cliente seleccionado o solicita acceso a tu supervisor.</p>
+            ) : (
+              <Button type="button" variant="outline" className="mt-4 min-h-11" onClick={() => setReportAttempt((value) => value + 1)}>Reintentar</Button>
+            )}
           </div>
         ) : (
           <div className="min-h-0 overflow-y-auto overscroll-contain p-6 pt-4">
@@ -304,7 +340,7 @@ export default function ReportModal({
                     {workInstructionsError && (
                       <div className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert">
                         <p className="text-sm text-destructive">{workInstructionsError}</p>
-                        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void loadWorkInstructions()}>
+                        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setInstructionsAttempt((value) => value + 1)}>
                           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Reintentar
                         </Button>
                       </div>
@@ -368,7 +404,7 @@ export default function ReportModal({
               ) : null}
 
               {/* Inspection details - shown for edit and view modes */}
-              {!isCreateMode && (
+              {!isCreateMode && report && (
                 <>
                   <Separator />
                   <div className="space-y-3">
@@ -421,8 +457,8 @@ export default function ReportModal({
           {isViewMode && reportId && report && (
             <Button className="min-h-11" onClick={handleCreateInspectionDetail}>Agregar captura<ArrowRight className="ml-2 h-4 w-4" /></Button>
           )}
-          {!isViewMode && (
-            <Button className="min-h-11" onClick={handleSubmit} disabled={isPending || loading || workInstructionsLoading || Boolean(workInstructionsError)} aria-busy={isPending}>
+          {(isCreateMode || (isEditMode && report)) && (
+            <Button className="min-h-11" onClick={handleSubmit} disabled={isPending || (!isCreateMode && loading) || workInstructionsLoading || Boolean(workInstructionsError)} aria-busy={isPending}>
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

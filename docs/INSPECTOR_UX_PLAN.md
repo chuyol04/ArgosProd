@@ -195,6 +195,8 @@ Tareas propuestas:
 - Calcular aceptadas en tiempo real y mostrar la fórmula en lenguaje sencillo.
 - Mostrar cuánto rechazo falta por asignar a defectos en cada caja.
 - Ofrecer únicamente los defectos de la instrucción, con búsqueda si la lista es larga.
+- UI/UX-7.3: permitir escribir para buscar defectos y volver a la captura con la selección y los datos ya introducidos. Si falta un defecto, ofrecer una vía para agregarlo y retomar la captura sin perderla. El propietario solicitó esta mejora tras probar el flujo.
+- Antes de implementar el alta del defecto faltante, definir si el Inspector lo registra directamente o solicita su incorporación a Admin/Manager: actualmente el backend restringe escrituras de catálogos e instrucciones al Inspector. Definir también cómo se asocia a la instrucción y persiste, con pruebas de autorización; no dar por aprobados cambios de permisos o contratos.
 - Priorizar “Tomar foto” en móvil y conservar “Elegir archivo”.
 - Mostrar miniatura, progreso de carga, éxito, fallo y reintento sin perder la captura.
 - Confirmar antes de abandonar la pantalla si existen cambios locales sin guardar.
