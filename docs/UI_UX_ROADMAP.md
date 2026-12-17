@@ -152,6 +152,8 @@ Avance UI/UX-7.2 — bandeja operativa del Inspector:
 
 Avance UI/UX-7.3 en rama de trabajo: identidad automática del Inspector aplicada en interfaz y backend; Admin y Manager conservan la selección. Se añadió edición de cajas pendientes conservando su identidad, búsqueda y actualización de defectos, y ajustes de ancho móvil. Pendientes la comprobación visual en teléfono y la revisión integral de la fase antes de integrar o desplegar.
 
+UI/UX-7.3.1 para revisión: una caja activa en creación, lista de cajas pendientes y totales adaptable, controles de cantidad y confirmaciones antes de descartar o eliminar. Una caja con defectos pendientes no se elimina hasta resolverlos. Los registros existentes conservan sus guardados individuales. Defectos en línea y revisión final corresponden a 7.3.2 y 7.3.3; la validación visual autenticada sigue pendiente.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado

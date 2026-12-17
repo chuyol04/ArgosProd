@@ -84,6 +84,7 @@ interface IPendingDefect {
 
 export interface DefectsSectionHandle {
   validateDistribution: () => string | null;
+  hasPendingDefectsForBox: (boxKey: string) => boolean;
   /** Uploads evidence and creates an incident for every pending defect,
    * relating them to the just-created inspection detail. Returns the labels
    * of any defects that failed, so the caller can surface them without
@@ -522,8 +523,8 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   useImperativeHandle(
     ref,
-    () => ({ commitPendingDefects, validateDistribution }),
-    [commitPendingDefects, validateDistribution]
+    () => ({ commitPendingDefects, validateDistribution, hasPendingDefectsForBox: (boxKey) => pendingDefects.some((defect) => defect.boxKey === boxKey) }),
+    [commitPendingDefects, validateDistribution, pendingDefects]
   );
 
   if (isLoading) {

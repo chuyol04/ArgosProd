@@ -110,7 +110,7 @@ Campos obligatorios del detalle:
 Reglas de fecha y tiempo:
 
 - La manufactura no puede ser posterior a la inspección.
-- La hora de fin debe ser estrictamente posterior a la hora de inicio.
+- Si la hora de fin es menor que la de inicio, la jornada termina al día siguiente; inicio y fin iguales son inválidos.
 - Las horas trabajadas se calculan con inicio y fin para ese inspector; no se multiplican por colaboradores.
 - La semana se deriva de la fecha de inspección.
 - Las horas estimadas por rate son `round(inspeccionadas / rate, 2)` y nunca sustituyen las horas trabajadas.

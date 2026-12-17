@@ -30,7 +30,8 @@ import {
 } from "@/app/(protected)/detalles-inspeccion/actions/detalles-inspeccion.actions";
 import { DefectsSection, DefectsSectionHandle } from "./DefectsSection";
 import { SerialNumbersInput } from "./SerialNumbersInput";
-import { validateInspectionBox } from "@/lib/inspectionBox";
+import { PendingBoxes } from "./PendingBoxes";
+import { pendingBoxKey, validateInspectionBox } from "@/lib/inspectionBox";
 import {
   toDateInputValue,
   toTimeInputValue,
@@ -179,6 +180,7 @@ export default function InspectionDetailForm({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<string | null>(null);
   const defectsSectionRef = useRef<DefectsSectionHandle>(null);
+  const [boxDraftDirty, setBoxDraftDirty] = useState(false);
 
   // Required-field validation: errors are computed continuously but only
   // shown once the user leaves that field (touched) or tries to save.
@@ -261,6 +263,27 @@ export default function InspectionDetailForm({
 
   const isReadOnly = mode === "view";
   const isCreate = mode === "create";
+  const hasPendingBoxes = isCreate && (boxDraftDirty || (formData.serial_lots?.length ?? 0) > 0);
+
+  useEffect(() => {
+    if (isCreate && isInspectorOnly && user?.id) {
+      setFormData((current) => current.inspector_id === user.id ? current : { ...current, inspector_id: user.id });
+    }
+  }, [isCreate, isInspectorOnly, user?.id]);
+
+  useEffect(() => {
+    if (!hasPendingBoxes) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const warnLink = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element | null)?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!link || link.target === "_blank" || link.download || link.origin !== window.location.origin || link.href === window.location.href) return;
+      if (!window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", warnLink, true);
+    return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", warnLink, true); };
+  }, [hasPendingBoxes]);
 
   const handleInputChange = (
     field: keyof IInspectionDetailFormData,
@@ -359,6 +382,12 @@ export default function InspectionDetailForm({
   const handleSave = () => {
     setError(null);
 
+    if (isCreate && boxDraftDirty) {
+      setError("Agrega o actualiza la caja activa antes de guardar el detalle.");
+      fieldRefs.current.serial_numbers?.scrollIntoView({ block: "center" });
+      return;
+    }
+
     const errors = validateFormData(formData, serialNumbersCount);
     if (Object.keys(errors).length > 0) {
       setSubmitAttempted(true);
@@ -438,6 +467,7 @@ export default function InspectionDetailForm({
   };
 
   const handleCancel = () => {
+    if (hasPendingBoxes && !window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) return;
     if (isCreate) {
       router.back();
     } else {
@@ -471,7 +501,7 @@ export default function InspectionDetailForm({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" onClick={() => router.back()} aria-label="Volver a reportes">
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" onClick={() => { if (!hasPendingBoxes || window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) router.back(); }} aria-label="Volver a reportes">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0 space-y-1">
@@ -564,7 +594,13 @@ export default function InspectionDetailForm({
             <p className="text-muted-foreground text-sm">La instrucción, el cliente y los defectos disponibles dependen del reporte.</p>
             <Select
               value={formData.inspection_report_id ? String(formData.inspection_report_id) : ""}
-              onValueChange={(val) => handleInputChange("inspection_report_id", Number(val))}
+              onValueChange={(val) => {
+                if (Number(val) !== formData.inspection_report_id && hasPendingBoxes) {
+                  setError("Termina o descarta las cajas y defectos pendientes antes de cambiar de reporte.");
+                  return;
+                }
+                handleInputChange("inspection_report_id", Number(val));
+              }}
             >
               <SelectTrigger className="min-h-11 w-full" aria-label="Reporte de inspección">
                 <SelectValue placeholder="Seleccione un reporte" />
@@ -817,7 +853,14 @@ export default function InspectionDetailForm({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Número de serie o lote *
             </p>
-            <SerialNumbersInput
+            {isCreate ? <PendingBoxes
+              boxes={formData.serial_lots ?? []}
+              onChange={handlePendingSerialsChange}
+              onDirtyChange={setBoxDraftDirty}
+              canRemove={(box) => !defectsSectionRef.current?.hasPendingDefectsForBox(pendingBoxKey(box))}
+              disabled={isReadOnly || !canEdit}
+              error={showError("serial_numbers")}
+            /> : <SerialNumbersInput
               inspectionDetailId={detail?.id ?? null}
               disabled={isReadOnly || !canEdit}
               canDelete={canDelete}
@@ -828,7 +871,7 @@ export default function InspectionDetailForm({
               onCountChange={setSavedSerialNumbersCount}
               onTotalsChange={handleSerialTotalsChange}
               onSerialsChange={setSerialBoxes}
-            />
+            />}
           </div>
 
           <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-4" aria-live="polite">
