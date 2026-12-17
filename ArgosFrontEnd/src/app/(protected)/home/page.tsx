@@ -10,7 +10,7 @@ export default async function HomePage() {
     return (
         <Home
             latestReport={latestReports.reports[0] ?? null}
-            latestReportUnavailable={Boolean(latestReports.loadError)}
+            latestReportError={latestReports.loadError ?? null}
         />
     );
 }

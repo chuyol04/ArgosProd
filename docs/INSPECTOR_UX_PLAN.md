@@ -56,6 +56,19 @@ flowchart LR
 - **Cliente:** portal de resultados de solo lectura; fuera del alcance de UI/UX-7.
 - “Supervisor” es el nombre operativo confirmado para el rol técnico `Manager`; UI/UX-7 no introduce permisos nuevos.
 
+## Decisión aprobada para UI/UX-7.2
+
+El propietario aprobó en el [Issue #2 de ArgosProd](https://github.com/chuyol04/ArgosProd/issues/2) la Variante A: **Inicio enfocado + Reportes como bandeja única**.
+
+- “Reporte más reciente” significa el primer reporte de la consulta actual, ordenada por ID descendente; no implica última edición, asignación, jornada abierta ni estado de cierre.
+- Inicio muestra una sola prioridad operativa, mantiene “Iniciar trabajo preparado” siempre disponible y envía la consulta completa a Reportes.
+- El selector global de cliente sigue siendo la única fuente de verdad y filtra reportes e instrucciones autorizadas.
+- Reportes conserva búsqueda y paginación, usa tarjetas en móvil/tablet y tabla sólo cuando el ancho útil del shell admite todas sus columnas.
+- El lenguaje separa “Abrir reporte”, “Agregar captura” y “Abrir captura”.
+- La creación conserva la selección de IT, fecha y confirmación; muestra cliente, servicio, pieza, modalidad y condición heredados antes de crear.
+- Ausencia de datos, carga y error son estados distintos. Los totales opcionales no se convierten visualmente en cero cuando no fueron entregados.
+- UI/UX-7.3, hora final en revisión, borradores, estados de cierre, backend y `/inspections/create` quedan fuera.
+
 ## Métricas
 
 Antes de implementar, medir el flujo actual con Inspectores representativos; después, repetir exactamente las mismas tareas.
@@ -105,8 +118,8 @@ Objetivo: que el inicio responda “¿qué hago ahora?”.
 
 Tareas propuestas:
 
-- Dar prioridad a “Continuar última captura” y “Nuevo reporte”.
-- Mostrar reportes recientes o en curso con cliente, servicio, pieza, fecha y estado puntual.
+- Dar prioridad a “Abrir reporte” y mantener “Iniciar trabajo preparado” visible.
+- Mostrar el reporte más reciente de la consulta con cliente, servicio, pieza, IT, fecha inicial y totales disponibles, sin inventar estado.
 - Mantener el selector de cliente como filtro explícito, separado de la acción principal.
 - Reducir para el Inspector la prominencia de catálogos de solo consulta; conservar su acceso en una sección secundaria.
 - Usar navegación móvil con destinos operativos cortos: Inicio, Reportes y Capturas/Detalles.
@@ -122,10 +135,10 @@ Objetivo: convertir la lista de reportes en una bandeja de trabajo.
 
 Tareas propuestas:
 
-- Ordenar primero los reportes recientes y los que requieren captura.
-- Incorporar filtros comprensibles por cliente, servicio, pieza, fecha y estado, conservando el alcance autorizado.
-- Mostrar una acción principal contextual: “Continuar captura”, “Agregar captura” o “Ver reporte”.
-- Simplificar “Nuevo reporte” a la selección de instrucción y fecha requerida, mostrando cliente/servicio/pieza como contexto derivado.
+- Conservar el orden real de la API y no inferir prioridad o estado a partir de cantidades.
+- Mantener búsqueda por cliente, servicio o pieza y el selector global de cliente dentro del alcance autorizado.
+- Usar “Abrir reporte” en la bandeja; dentro del reporte, distinguir “Agregar captura” y “Abrir captura”.
+- Simplificar “Nuevo reporte” a la selección de instrucción y fecha requerida, mostrando cliente, servicio, pieza, modalidad y condición como contexto derivado.
 - Después de crear, continuar directamente al primer detalle, como exige el flujo vigente.
 - En móvil, usar tarjetas con resumen y acción primaria visible; enviar acciones secundarias a un menú etiquetado.
 
@@ -273,7 +286,7 @@ Implementar en bloques pequeños y desplegables, pero validar el recorrido compl
 ## Decisiones abiertas antes de implementar
 
 - Número de Inspectores y dispositivos disponibles para establecer la línea base.
-- Si existe una captura que deba retomarse automáticamente o solo mostrarse como primera opción.
+- Si una fase funcional futura incorporará estados explícitos y cierre del reporte; UI/UX-7.2 no los infiere.
 - Qué campos pueden recibir valores iniciales seguros según la operación real.
 - Qué condiciones de conectividad deben soportarse en planta.
 - Si la adopción requiere material impreso, capacitación breve o ambas opciones.

@@ -111,3 +111,8 @@ export interface IWorkInstructionOption {
   service_name: string;
   client_name: string;
 }
+
+export interface IWorkInstructionOptionsResult {
+  options: IWorkInstructionOption[];
+  error?: string;
+}

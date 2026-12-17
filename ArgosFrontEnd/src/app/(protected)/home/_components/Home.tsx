@@ -2,13 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
-import { ArrowRight, ClipboardCheck, FileText } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, FileText, RefreshCw } from 'lucide-react';
 import Category from '@/app/(protected)/sitemap/_components/Category';
 import { toggleFavoriteRoute } from '@/app/(protected)/favorite-routes/actions/favorite-routes.actions';
 import { getFavoriteRoutes } from '@/app/(protected)/favorite-routes/data/favorite-routes.data';
 import { getVisibleCategories } from '@/app/(protected)/sitemap/data/sitemapData';
-import type { IInspectionReport } from '@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types';
+import type { IDataLoadError, IInspectionReport } from '@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types';
 import { useUser } from '@/contexts/users/userContext';
 import PageContainer from '@/components/layout/PageContainer';
 import { Button } from '@/components/ui/button';
@@ -25,10 +26,11 @@ const WORKFLOW = [
 
 type Props = {
     latestReport: IInspectionReport | null;
-    latestReportUnavailable: boolean;
+    latestReportError: IDataLoadError | null;
 };
 
-export default function Home({ latestReport, latestReportUnavailable }: Props) {
+export default function Home({ latestReport, latestReportError }: Props) {
+    const router = useRouter();
     const { user } = useUser();
     const [favoriteRouteIds, setFavoriteRouteIds] = useState<string[]>([]);
     const [favoritesLoading, setFavoritesLoading] = useState(true);
@@ -75,70 +77,101 @@ export default function Home({ latestReport, latestReportUnavailable }: Props) {
     if (!user) return null;
 
     const inspectorView = isInspectorOnly(user.roles);
-    const latestReportUrl = latestReport
-        ? `/reportes-inspeccion?report_id=${latestReport.id}`
-        : latestReportUnavailable
-            ? '/reportes-inspeccion'
-            : '/reportes-inspeccion?new_report=1';
+    const latestReportUrl = latestReport ? `/reportes-inspeccion?report_id=${latestReport.id}` : '/reportes-inspeccion?new_report=1';
+    const reportTotalsAvailable = latestReport?.total_inspected_pieces != null && latestReport.total_rejected_pieces != null;
+    const hasPrimaryReportAction = Boolean(latestReport || latestReportError);
 
     return (
         <PageContainer className="space-y-8">
-            <section className="grid overflow-hidden rounded-2xl border bg-card lg:grid-cols-2">
-                <div className="min-w-0 p-6 sm:p-8">
-                    <p className="text-sm font-medium text-muted-foreground">Hola, {user.name || 'bienvenido'}</p>
-                    <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                        {inspectorView ? 'Mi trabajo de hoy' : 'Preparación y seguimiento'}
-                    </h1>
-                    <p className="mt-3 max-w-prose text-pretty text-base leading-7 text-muted-foreground">
-                        {inspectorView
-                            ? 'Continúa el reporte más reciente o inicia el trabajo que tu supervisor ya preparó.'
-                            : 'Prepara las instrucciones de trabajo y consulta el avance de las inspecciones.'}
-                    </p>
-                    {inspectorView && latestReport && (
-                        <div className="mt-5 border-t pt-5">
-                            <p className="text-sm font-semibold text-foreground">Reporte más reciente #{latestReport.id}</p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {latestReport.client_name} · {latestReport.part_name} · {formatDateDisplay(latestReport.start_date)}
-                            </p>
-                        </div>
-                    )}
-                    {inspectorView && latestReportUnavailable && (
-                        <p role="alert" className="mt-5 text-sm text-destructive">
-                            No pudimos consultar tu reporte más reciente. Abre Reportes para continuar.
+            {inspectorView ? (
+                <section aria-labelledby="inspector-home-heading" className="space-y-5">
+                    <div>
+                        <p className="text-sm font-medium text-muted-foreground">Hola, {user.name || 'bienvenido'}</p>
+                        <h1 id="inspector-home-heading" className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            Mi trabajo de inspección
+                        </h1>
+                        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+                            Abre el reporte más reciente o inicia el trabajo que tu supervisor ya preparó.
                         </p>
-                    )}
-                    <div className="mt-6 flex flex-wrap gap-3">
-                        {inspectorView ? (
-                            <>
-                                <Button asChild size="lg" className="min-h-11">
-                                    <Link href={latestReportUrl}>
-                                        <ClipboardCheck aria-hidden="true" />
-                                        {latestReport ? 'Continuar captura' : latestReportUnavailable ? 'Ver reportes' : 'Iniciar trabajo preparado'}
-                                        <ArrowRight aria-hidden="true" />
-                                    </Link>
-                                </Button>
-                                {!latestReportUnavailable && (
-                                    <Button asChild variant="outline" size="lg" className="min-h-11">
-                                        <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes</Link>
-                                    </Button>
-                                )}
-                            </>
-                        ) : (
-                            <>
-                                <Button asChild size="lg" className="min-h-11">
-                                    <Link href="/instrucciones-trabajo"><ClipboardCheck aria-hidden="true" />Preparar instrucciones</Link>
-                                </Button>
-                                <Button asChild variant="outline" size="lg" className="min-h-11">
-                                    <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes activos</Link>
-                                </Button>
-                            </>
-                        )}
                     </div>
-                </div>
-                <div className="relative aspect-[1917/821] self-center bg-slate-900">
-                    <Image src="/images/bannerozcabinspeccion.png" alt="Equipo de inspección de OZCAB" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-contain" priority />
-                </div>
-            </section>
+
+                    <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.8fr)]">
+                        {latestReport ? (
+                            <div className="flex min-w-0 flex-col rounded-2xl bg-slate-900 p-5 text-white sm:p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-300">
+                                    <span>Reporte más reciente</span>
+                                    <span>IT #{latestReport.work_instruction_id} · Reporte #{latestReport.id}</span>
+                                </div>
+                                <h2 className="mt-5 break-words text-xl font-bold tracking-tight sm:text-2xl">{latestReport.part_name}</h2>
+                                <p className="mt-2 break-words text-sm text-slate-300">{latestReport.client_name} · {latestReport.service_name}</p>
+                                <p className="mt-1 text-sm text-slate-300">Fecha inicial: {formatDateDisplay(latestReport.start_date)}</p>
+                                {reportTotalsAvailable && (
+                                    <p className="mt-4 text-sm font-medium text-slate-100">
+                                        Totales del reporte: {latestReport.total_inspected_pieces!.toLocaleString('es-MX')} inspeccionadas · {latestReport.total_rejected_pieces!.toLocaleString('es-MX')} rechazadas
+                                    </p>
+                                )}
+                                <Button asChild size="lg" className="mt-6 min-h-11 w-full justify-between sm:w-auto sm:self-start">
+                                    <Link href={latestReportUrl}>Abrir reporte<ArrowRight aria-hidden="true" /></Link>
+                                </Button>
+                            </div>
+                        ) : latestReportError ? (
+                            <div role="alert" className="flex flex-col justify-between rounded-2xl border border-destructive/30 bg-destructive/5 p-5 sm:p-6">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-foreground">No pudimos cargar el reporte más reciente</h2>
+                                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{latestReportError.message}</p>
+                                    {latestReportError.status === 403 && <p className="mt-2 text-sm text-muted-foreground">Solicita a tu supervisor que revise tu acceso al cliente.</p>}
+                                </div>
+                                {latestReportError.status === 401 ? (
+                                    <Button asChild className="mt-5 min-h-11 w-full sm:w-auto sm:self-start"><Link href="/login">Iniciar sesión de nuevo</Link></Button>
+                                ) : latestReportError.status !== 403 ? (
+                                    <Button type="button" className="mt-5 min-h-11 w-full sm:w-auto sm:self-start" onClick={() => router.refresh()}>
+                                        <RefreshCw aria-hidden="true" />Reintentar
+                                    </Button>
+                                ) : null}
+                            </div>
+                        ) : (
+                            <div className="rounded-2xl border border-dashed bg-muted/20 p-5 sm:p-6">
+                                <h2 className="text-lg font-semibold text-foreground">Aún no hay reportes disponibles</h2>
+                                <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">Selecciona una instrucción de trabajo preparada para crear el primer reporte.</p>
+                            </div>
+                        )}
+
+                        <aside className="flex min-w-0 flex-col justify-between rounded-2xl border bg-card p-5 sm:p-6" aria-label="Acciones de inspección">
+                            <div>
+                                <h2 className="text-lg font-semibold text-foreground">Iniciar otro trabajo</h2>
+                                <p className="mt-2 text-sm leading-6 text-muted-foreground">Selecciona una instrucción autorizada, confirma su contexto y continúa con la captura.</p>
+                            </div>
+                            <div className="mt-6 grid gap-3">
+                                <Button asChild variant={hasPrimaryReportAction ? 'outline' : 'default'} size="lg" className="min-h-11 w-full justify-between">
+                                    <Link href="/reportes-inspeccion?new_report=1"><ClipboardCheck aria-hidden="true" />Iniciar trabajo preparado<ArrowRight aria-hidden="true" /></Link>
+                                </Button>
+                                <Button asChild variant="ghost" size="lg" className="min-h-11 w-full justify-between">
+                                    <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver todos los reportes<ArrowRight aria-hidden="true" /></Link>
+                                </Button>
+                            </div>
+                        </aside>
+                    </div>
+                </section>
+            ) : (
+                <section className="grid overflow-hidden rounded-2xl border bg-card lg:grid-cols-2">
+                    <div className="min-w-0 p-6 sm:p-8">
+                        <p className="text-sm font-medium text-muted-foreground">Hola, {user.name || 'bienvenido'}</p>
+                        <h1 className="mt-1 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Preparación y seguimiento</h1>
+                        <p className="mt-3 max-w-prose text-pretty text-base leading-7 text-muted-foreground">Prepara las instrucciones de trabajo y consulta el avance de las inspecciones.</p>
+                        <div className="mt-6 flex flex-wrap gap-3">
+                            <Button asChild size="lg" className="min-h-11">
+                                <Link href="/instrucciones-trabajo"><ClipboardCheck aria-hidden="true" />Preparar instrucciones</Link>
+                            </Button>
+                            <Button asChild variant="outline" size="lg" className="min-h-11">
+                                <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes activos</Link>
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="relative aspect-[1917/821] self-center bg-slate-900">
+                        <Image src="/images/bannerozcabinspeccion.png" alt="Equipo de inspección de OZCAB" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-contain" priority />
+                    </div>
+                </section>
+            )}
 
             <section aria-labelledby="favorites-heading" aria-busy={favoritesLoading || isPending}>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

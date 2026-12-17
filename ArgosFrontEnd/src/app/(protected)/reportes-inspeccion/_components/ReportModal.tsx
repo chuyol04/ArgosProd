@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Plus, Download, ArrowRight, ClipboardCheck } from "lucide-react";
+import { Loader2, Plus, Download, ArrowRight, ClipboardCheck, RefreshCw } from "lucide-react";
 import {
   IWorkInstructionOption,
   IInspectionDetail,
@@ -34,6 +34,8 @@ import {
   updateInspectionReport,
 } from "@/app/(protected)/reportes-inspeccion/actions/reportes-inspeccion.actions";
 import { toDateInputValue, formatDateDisplay } from "@/lib/dateTimeUtils";
+import { useUser } from "@/contexts/users/userContext";
+import { isInspectorOnly } from "@/lib/constants/roles";
 
 type ModalMode = "create" | "edit" | "view";
 
@@ -53,6 +55,8 @@ export default function ReportModal({
   mode,
 }: ReportModalProps) {
   const router = useRouter();
+  const { user } = useUser();
+  const inspectorView = isInspectorOnly(user?.roles ?? []);
   const isViewMode = mode === "view";
   const isCreateMode = mode === "create";
   const isEditMode = mode === "edit";
@@ -69,6 +73,8 @@ export default function ReportModal({
 
   // UI state
   const [loading, setLoading] = useState(false);
+  const [workInstructionsLoading, setWorkInstructionsLoading] = useState(false);
+  const [workInstructionsError, setWorkInstructionsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -82,12 +88,21 @@ export default function ReportModal({
     setError(null);
   };
 
+  const loadWorkInstructions = useCallback(async () => {
+    setWorkInstructionsLoading(true);
+    setWorkInstructionsError(null);
+    const result = await fetchWorkInstructionsForSelect();
+    setWorkInstructions(result.options);
+    setWorkInstructionsError(result.error || null);
+    setWorkInstructionsLoading(false);
+  }, []);
+
   // Load work instructions for dropdown (only for create/edit modes)
   useEffect(() => {
     if (open && !isViewMode) {
-      fetchWorkInstructionsForSelect().then(setWorkInstructions);
+      void loadWorkInstructions();
     }
-  }, [open, isViewMode]);
+  }, [open, isViewMode, loadWorkInstructions]);
 
   // Load report data when editing or viewing
   useEffect(() => {
@@ -125,6 +140,7 @@ export default function ReportModal({
 
   const handleWorkInstructionChange = (value: string) => {
     const workInstruction = workInstructions.find((wi) => String(wi.id) === value);
+    setError(null);
     setWorkInstructionId(value);
     setStartDate(toDateInputValue(workInstruction?.start_date));
     setProblem(workInstruction?.problem || "");
@@ -187,15 +203,19 @@ export default function ReportModal({
   };
 
   const report = reportDetails?.report;
+  const selectedWorkInstruction = useMemo(
+    () => workInstructions.find((workInstruction) => String(workInstruction.id) === workInstructionId),
+    [workInstructionId, workInstructions]
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[90vw] max-w-[600px] flex-col overflow-hidden p-0">
         <div className="p-6 pb-0">
           <DialogHeader>
-            <DialogTitle>{getTitle()}</DialogTitle>
+            <DialogTitle>{isCreateMode && inspectorView ? "Iniciar trabajo preparado" : getTitle()}</DialogTitle>
             <DialogDescription>
-              {isCreateMode ? "Paso 1 de 2: define el reporte y continúa con la captura del detalle." : report ? `Reporte #${report.id} · ${report.client_name}` : "Consulta y administra el reporte de inspección."}
+              {isCreateMode ? "Selecciona la instrucción, confirma su contexto y continúa con la captura." : report ? `Reporte #${report.id} · ${report.client_name}` : "Consulta y administra el reporte de inspección."}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -205,17 +225,16 @@ export default function ReportModal({
             <Loader2 className="h-8 w-8 animate-spin" />
             <span className="sr-only">Cargando reporte</span>
           </div>
-        ) : error ? (
-          <div className="mx-6 my-4 rounded-lg bg-destructive/10 p-4 text-sm text-destructive" role="alert">{error}</div>
         ) : (
           <div className="min-h-0 overflow-y-auto overscroll-contain p-6 pt-4">
             <div className="space-y-4">
+              {error && <div className="rounded-lg bg-destructive/10 p-4 text-sm text-destructive" role="alert">{error}</div>}
               {isCreateMode && (
                 <div className="border-border bg-muted/30 flex items-start gap-3 rounded-lg border p-4">
                   <ClipboardCheck className="text-primary mt-0.5 h-5 w-5 shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">Primero crea el reporte</p>
-                    <p className="text-muted-foreground mt-1 text-sm">Al guardarlo te llevaremos directamente a capturar cajas, cantidades y defectos.</p>
+                    <p className="text-sm font-medium">Elige el trabajo preparado</p>
+                    <p className="text-muted-foreground mt-1 text-sm">Crear el reporte no ocurrirá hasta que confirmes. Después irás directamente a capturar el detalle.</p>
                   </div>
                 </div>
               )}
@@ -250,7 +269,7 @@ export default function ReportModal({
                     <p className="text-sm font-medium">{report.client_name}</p>
                   </div>
                   {report.problem && (
-                    <div className="space-y-1 col-span-2">
+                    <div className="space-y-1 sm:col-span-2">
                       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                         Problema
                       </p>
@@ -258,14 +277,14 @@ export default function ReportModal({
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : !isViewMode ? (
                 // Create/Edit Mode - Editable
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2 sm:col-span-2">
                     <Label htmlFor="workInstruction">Instrucción de trabajo *</Label>
                     <Select value={workInstructionId} onValueChange={handleWorkInstructionChange}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Selecciona una instrucción..." />
+                      <SelectTrigger id="workInstruction" className="min-h-11 w-full" disabled={workInstructionsLoading || Boolean(workInstructionsError)} aria-busy={workInstructionsLoading}>
+                        <SelectValue placeholder={workInstructionsLoading ? "Cargando instrucciones..." : "Selecciona una instrucción..."} />
                       </SelectTrigger>
                       <SelectContent>
                         {workInstructions.length === 0 ? (
@@ -281,30 +300,72 @@ export default function ReportModal({
                         )}
                       </SelectContent>
                     </Select>
+                    {workInstructionsLoading && <p className="text-muted-foreground text-sm" role="status">Cargando trabajos autorizados…</p>}
+                    {workInstructionsError && (
+                      <div className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert">
+                        <p className="text-sm text-destructive">{workInstructionsError}</p>
+                        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void loadWorkInstructions()}>
+                          <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Reintentar
+                        </Button>
+                      </div>
+                    )}
+                    {!workInstructionsLoading && !workInstructionsError && workInstructions.length === 0 && (
+                      <p className="text-muted-foreground text-sm">No hay instrucciones disponibles para el cliente activo.</p>
+                    )}
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="startDate">Fecha de Inicio *</Label>
+                  {selectedWorkInstruction && (
+                    <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:col-span-2 sm:grid-cols-2" aria-label="Contexto de la instrucción seleccionada">
+                      <div className="sm:col-span-2">
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Pieza</p>
+                        <p className="mt-1 break-words text-base font-semibold">{selectedWorkInstruction.part_name}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cliente</p>
+                        <p className="mt-1 break-words text-sm font-medium">{selectedWorkInstruction.client_name}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Servicio</p>
+                        <p className="mt-1 break-words text-sm font-medium">{selectedWorkInstruction.service_name}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Modalidad</p>
+                        <p className="mt-1 text-sm font-medium">{selectedWorkInstruction.inspection_mode === "rate" ? "Por ritmo de inspección" : "Tiempo completo"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Problema / condición heredada</p>
+                        <p className="mt-1 whitespace-pre-wrap text-sm font-medium">{selectedWorkInstruction.problem || "Sin problema específico"}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label htmlFor="startDate">Fecha inicial del reporte *</Label>
                     <Input
                       id="startDate"
                       type="date"
+                      className="min-h-11"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
                     />
                   </div>
 
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label htmlFor="problem">Problema</Label>
-                    <Textarea
-                      id="problem"
-                      placeholder="Descripción del problema (si aplica)..."
-                      value={problem}
-                      onChange={(e) => setProblem(e.target.value)}
-                      rows={2}
-                    />
-                  </div>
+                  {isCreateMode && selectedWorkInstruction ? (
+                    <details className="rounded-lg border bg-card px-4 sm:col-span-2">
+                      <summary className="flex min-h-11 cursor-pointer items-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Ajustar problema para este reporte</summary>
+                      <div className="space-y-2 pb-4 pt-2">
+                        <Label htmlFor="problem">Problema</Label>
+                        <Textarea id="problem" placeholder="Descripción del problema (si aplica)..." value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} />
+                      </div>
+                    </details>
+                  ) : !isCreateMode ? (
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label htmlFor="problem">Problema</Label>
+                      <Textarea id="problem" placeholder="Descripción del problema (si aplica)..." value={problem} onChange={(e) => setProblem(e.target.value)} rows={2} />
+                    </div>
+                  ) : null}
                 </div>
-              )}
+              ) : null}
 
               {/* Inspection details - shown for edit and view modes */}
               {!isCreateMode && (
@@ -316,17 +377,17 @@ export default function ReportModal({
                         <p className="text-sm font-semibold">Capturas del reporte</p>
                         <p className="text-muted-foreground text-xs">{inspectionDetails.length === 1 ? "1 detalle registrado" : `${inspectionDetails.length} detalles registrados`}</p>
                       </div>
-                      <Button variant="outline" size="sm" onClick={handleCreateInspectionDetail}><Plus className="mr-1.5 h-4 w-4" />Capturar detalle</Button>
+                      <Button variant="outline" size="sm" className="min-h-11" onClick={handleCreateInspectionDetail}><Plus className="mr-1.5 h-4 w-4" />Agregar captura</Button>
                     </div>
 
                     {inspectionDetails.length === 0 ? (
                       <div className="border-border bg-muted/20 rounded-lg border border-dashed p-5 text-center">
                         <p className="text-sm font-medium">Este reporte aún no tiene capturas</p>
                         <p className="text-muted-foreground mt-1 text-sm">Agrega el primer detalle para registrar cajas, piezas y defectos.</p>
-                        <Button className="mt-4" size="sm" onClick={handleCreateInspectionDetail}>Capturar primer detalle<ArrowRight className="ml-2 h-4 w-4" /></Button>
+                        <Button className="mt-4 min-h-11" size="sm" onClick={handleCreateInspectionDetail}>Agregar primera captura<ArrowRight className="ml-2 h-4 w-4" /></Button>
                       </div>
                     ) : (
-                      <div className="max-h-[260px] space-y-2 overflow-y-auto pr-1">
+                      <div className="space-y-2">
                         {inspectionDetails.map((detail) => (
                           <button key={detail.id} type="button" className="border-border bg-card hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none" onClick={() => handleViewInspectionDetail(detail.id)}>
                             <div className="min-w-0">
@@ -334,7 +395,7 @@ export default function ReportModal({
                               <p className="text-muted-foreground mt-0.5 truncate text-xs">{detail.serial_numbers.length > 0 ? `${detail.serial_numbers.length} caja(s) · ${detail.inspector_name}` : `Sin cajas · ${detail.inspector_name}`}</p>
                               <p className="text-muted-foreground mt-0.5 text-xs">{formatDate(detail.inspection_date)} · Turno {detail.shift || "-"}</p>
                             </div>
-                            <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">Abrir<ArrowRight className="h-4 w-4" /></span>
+                            <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">Abrir captura<ArrowRight className="h-4 w-4" /></span>
                           </button>
                         ))}
                       </div>
@@ -348,20 +409,20 @@ export default function ReportModal({
 
         {/* Footer */}
         <div className="flex shrink-0 flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {isViewMode ? "Cerrar" : "Cancelar"}
           </Button>
-          {isViewMode && reportId && (
-            <Button variant="outline" onClick={handleExportToExcel}>
+          {isViewMode && reportId && report && (
+            <Button variant="outline" className="min-h-11" onClick={handleExportToExcel}>
               <Download className="mr-2 h-4 w-4" />
               Exportar Excel
             </Button>
           )}
-          {isViewMode && reportId && (
-            <Button onClick={handleCreateInspectionDetail}>Capturar detalle<ArrowRight className="ml-2 h-4 w-4" /></Button>
+          {isViewMode && reportId && report && (
+            <Button className="min-h-11" onClick={handleCreateInspectionDetail}>Agregar captura<ArrowRight className="ml-2 h-4 w-4" /></Button>
           )}
           {!isViewMode && (
-            <Button onClick={handleSubmit} disabled={isPending || loading} aria-busy={isPending}>
+            <Button className="min-h-11" onClick={handleSubmit} disabled={isPending || loading || workInstructionsLoading || Boolean(workInstructionsError)} aria-busy={isPending}>
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

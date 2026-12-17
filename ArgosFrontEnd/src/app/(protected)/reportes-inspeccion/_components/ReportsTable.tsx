@@ -1,7 +1,9 @@
 "use client";
 
 import { IInspectionReportsResponse } from "@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types";
-import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,6 +33,7 @@ import {
   Search,
   ArrowRight,
   ClipboardList,
+  RefreshCw,
 } from "lucide-react";
 import ReportModal from "./ReportModal";
 import { deleteInspectionReport } from "@/app/(protected)/reportes-inspeccion/actions/reportes-inspeccion.actions";
@@ -46,6 +49,7 @@ type Props = {
 };
 
 export default function ReportsTable({ initialData }: Props) {
+  const router = useRouter();
   const { user } = useUser();
   const inspectorView = isInspectorOnly(user?.roles ?? []);
   const canDelete = !inspectorView;
@@ -53,6 +57,7 @@ export default function ReportsTable({ initialData }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode>("create");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [isNavigating, startNavigation] = useTransition();
 
   const [qSearch] = useUrlString("search");
   const [qLimit] = useUrlInt("limit", 10);
@@ -69,10 +74,10 @@ export default function ReportsTable({ initialData }: Props) {
   useEffect(() => {
     if (searchInput === qSearch) return;
     const timeout = setTimeout(() => {
-      setUrlParams({ search: searchInput || null, page: null });
+      startNavigation(() => setUrlParams({ search: searchInput || null, page: null }));
     }, 350);
     return () => clearTimeout(timeout);
-  }, [qSearch, searchInput, setUrlParams]);
+  }, [qSearch, searchInput, setUrlParams, startNavigation]);
 
   useEffect(() => {
     const target = qReportId > 0 ? `report:${qReportId}` : qNewReport === 1 ? "create" : null;
@@ -94,7 +99,7 @@ export default function ReportsTable({ initialData }: Props) {
   }, [qNewReport, qReportId]);
 
   const handleSearch = () => {
-    setUrlParams({ search: searchInput || null, page: null });
+    startNavigation(() => setUrlParams({ search: searchInput || null, page: null }));
   };
 
   // Map reports to table rows
@@ -107,8 +112,8 @@ export default function ReportsTable({ initialData }: Props) {
         service_name: report.service_name,
         client_name: report.client_name,
         start_date: report.start_date,
-        total_inspected_pieces: report.total_inspected_pieces ?? 0,
-        total_rejected_pieces: report.total_rejected_pieces ?? 0,
+        total_inspected_pieces: report.total_inspected_pieces,
+        total_rejected_pieces: report.total_rejected_pieces,
       })),
     [initialData.reports]
   );
@@ -116,17 +121,17 @@ export default function ReportsTable({ initialData }: Props) {
   // Pagination
   const rowsPerPage = qLimit;
   const currentPage = qPage;
-  const hasMore = (initialData.reports?.length ?? 0) === rowsPerPage;
+  const hasMore = currentPage * rowsPerPage < initialData.total;
 
   // Handlers
   const goToPage = (page: number) => {
     const target = Math.max(page, 1);
     if (target === qPage) return;
-    setQPage(target);
+    startNavigation(() => setQPage(target));
   };
 
   const changeLimit = (limitStr: string) => {
-    setUrlParams({ limit: Number(limitStr), page: null });
+    startNavigation(() => setUrlParams({ limit: Number(limitStr), page: null }));
   };
 
   const openModal = (mode: ModalMode, id: number | null = null) => {
@@ -156,13 +161,12 @@ export default function ReportsTable({ initialData }: Props) {
       <div className="flex flex-col gap-4 lg:gap-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-1">
-            <p className="text-primary text-xs font-semibold uppercase tracking-[0.16em]">Operación</p>
             <h1 className="text-foreground text-2xl font-bold text-balance lg:text-3xl">
               {inspectorView ? "Mi trabajo de inspección" : "Reportes de inspección"}
             </h1>
             <p className="text-muted-foreground max-w-2xl text-sm">
               {inspectorView
-                ? "Continúa una captura reciente o inicia el trabajo que tu supervisor ya preparó."
+                ? "Abre un reporte para consultar sus capturas o agregar una nueva."
                 : "Prepara el reporte base y supervisa la captura de cajas, piezas y defectos."}
             </p>
           </div>
@@ -181,7 +185,7 @@ export default function ReportsTable({ initialData }: Props) {
         </div>
 
         {/* Filters */}
-        <div className="flex flex-col gap-3 lg:gap-4">
+        <div className="flex flex-col gap-3 lg:gap-4" aria-busy={isNavigating}>
           <div className="flex flex-col gap-3 sm:flex-row lg:gap-4">
             <div className="flex w-full flex-col gap-2">
               <Label htmlFor="search">Buscar reportes</Label>
@@ -200,10 +204,24 @@ export default function ReportsTable({ initialData }: Props) {
               </div>
             </div>
           </div>
+          {isNavigating && <p className="text-muted-foreground text-sm" role="status">Actualizando reportes…</p>}
         </div>
 
+        {initialData.loadError && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5" role="alert">
+            <h2 className="text-base font-semibold text-foreground">No pudimos cargar los reportes</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{initialData.loadError.message}</p>
+            {initialData.loadError.status === 403 && <p className="mt-2 text-sm text-muted-foreground">Solicita a tu supervisor que revise tu acceso al cliente.</p>}
+            {initialData.loadError.status === 401 ? (
+              <Button asChild className="mt-4 min-h-11"><Link href="/login">Iniciar sesión de nuevo</Link></Button>
+            ) : initialData.loadError.status !== 403 ? (
+              <Button type="button" className="mt-4 min-h-11" onClick={() => router.refresh()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Reintentar</Button>
+            ) : null}
+          </div>
+        )}
+
         {/* Table - Desktop */}
-        <div className="border-border hidden overflow-hidden rounded-lg border md:block">
+        {!initialData.loadError && <div className="border-border hidden overflow-hidden rounded-lg border xl:block">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-muted">
@@ -251,18 +269,22 @@ export default function ReportsTable({ initialData }: Props) {
                       {formatDateDisplay(record.start_date)}
                     </td>
                     <td className="p-3 lg:p-4">
-                      <p className="text-card-foreground text-xs font-medium lg:text-sm">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas</p>
-                      <p className="text-muted-foreground mt-0.5 text-xs">{record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
+                      {record.total_inspected_pieces != null && record.total_rejected_pieces != null ? (
+                        <>
+                          <p className="text-card-foreground text-xs font-medium lg:text-sm">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas</p>
+                          <p className="text-muted-foreground mt-0.5 text-xs">{record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
+                        </>
+                      ) : <p className="text-muted-foreground text-xs">Totales no disponibles</p>}
                     </td>
                     <td className="p-3 text-center lg:p-4">
                       <div className="flex items-center justify-center gap-1">
-                        <Button variant="outline" size="sm" className="min-h-11" onClick={() => openModal("view", record.id)}>{inspectorView ? "Continuar" : "Abrir"}<ArrowRight className="ml-1.5 h-4 w-4" /></Button>
+                        <Button variant="outline" size="sm" className="min-h-11" onClick={() => openModal("view", record.id)}>Abrir reporte<ArrowRight className="ml-1.5 h-4 w-4" /></Button>
                         <DropdownMenu>
-                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Más acciones para el reporte ${record.id}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11" aria-label={`Más acciones para el reporte ${record.id}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => openModal("view", record.id)}><Eye className="mr-2 h-4 w-4" />Ver reporte</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => openModal("edit", record.id)}><Pencil className="mr-2 h-4 w-4" />Editar reporte</DropdownMenuItem>
-                            {canDelete && <DropdownMenuItem onClick={() => handleDelete(record.id)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar reporte</DropdownMenuItem>}
+                            <DropdownMenuItem className="min-h-11" onClick={() => openModal("view", record.id)}><Eye className="mr-2 h-4 w-4" />Abrir reporte</DropdownMenuItem>
+                            <DropdownMenuItem className="min-h-11" onClick={() => openModal("edit", record.id)}><Pencil className="mr-2 h-4 w-4" />Editar reporte</DropdownMenuItem>
+                            {canDelete && <DropdownMenuItem onClick={() => handleDelete(record.id)} className="min-h-11 text-destructive"><Trash2 className="mr-2 h-4 w-4" />Eliminar reporte</DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -279,10 +301,10 @@ export default function ReportsTable({ initialData }: Props) {
               </tbody>
             </table>
           </div>
-        </div>
+        </div>}
 
-        {/* Cards - Mobile */}
-        <div className="space-y-3 md:hidden">
+        {/* Cards - Mobile and tablet */}
+        {!initialData.loadError && <div className="space-y-3 xl:hidden">
           {tableRows.map((record) => (
             <div
               key={record.id}
@@ -305,7 +327,9 @@ export default function ReportsTable({ initialData }: Props) {
                   <p className="text-muted-foreground mt-1 text-xs">
                     Fecha: {formatDateDisplay(record.start_date)}
                   </p>
-                  <p className="text-foreground mt-3 text-xs font-medium">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas · {record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
+                  {record.total_inspected_pieces != null && record.total_rejected_pieces != null ? (
+                    <p className="text-foreground mt-3 text-xs font-medium">{record.total_inspected_pieces.toLocaleString("es-MX")} inspeccionadas · {record.total_rejected_pieces.toLocaleString("es-MX")} rechazadas</p>
+                  ) : <p className="text-muted-foreground mt-3 text-xs">Totales no disponibles</p>}
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -314,18 +338,18 @@ export default function ReportsTable({ initialData }: Props) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => openModal("view", record.id)}>
+                    <DropdownMenuItem className="min-h-11" onClick={() => openModal("view", record.id)}>
                       <Eye className="mr-2 h-4 w-4" />
-                      Ver reporte
+                      Abrir reporte
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openModal("edit", record.id)}>
+                    <DropdownMenuItem className="min-h-11" onClick={() => openModal("edit", record.id)}>
                       <Pencil className="mr-2 h-4 w-4" />
                       Editar reporte
                     </DropdownMenuItem>
                     {canDelete && (
                       <DropdownMenuItem
                         onClick={() => handleDelete(record.id)}
-                        className="text-destructive"
+                        className="min-h-11 text-destructive"
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
                         Eliminar reporte
@@ -335,28 +359,28 @@ export default function ReportsTable({ initialData }: Props) {
                 </DropdownMenu>
               </div>
               <Button variant="outline" className="min-h-11 w-full justify-between" onClick={() => openModal("view", record.id)}>
-                {inspectorView ? "Continuar captura" : "Ver reporte"}<ArrowRight className="h-4 w-4" />
+                Abrir reporte<ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           ))}
           {tableRows.length === 0 && (
             <div className="border-border bg-muted/20 rounded-lg border border-dashed p-8 text-center">
-              <p className="text-foreground text-sm font-medium">No hay reportes disponibles</p>
-              <p className="text-muted-foreground mt-1 text-sm">{inspectorView ? "Inicia el trabajo que tu supervisor ya preparó." : "Crea un reporte para comenzar la captura de inspección."}</p>
+              <p className="text-foreground text-sm font-medium">{qSearch ? "No hay reportes que coincidan con la búsqueda" : "No hay reportes disponibles"}</p>
+              <p className="text-muted-foreground mt-1 text-sm">{qSearch ? "Prueba con otra pieza, servicio o cliente." : inspectorView ? "Inicia el trabajo que tu supervisor ya preparó." : "Crea un reporte para comenzar la captura de inspección."}</p>
               <Button className="mt-4 min-h-11" onClick={() => openModal("create")}><Plus className="mr-2 h-4 w-4" />{inspectorView ? "Iniciar trabajo" : "Nuevo reporte"}</Button>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Pagination */}
-        <div className="flex flex-col items-center justify-between gap-4 text-sm sm:flex-row">
+        {!initialData.loadError && tableRows.length > 0 && <div className="flex flex-col items-center justify-between gap-4 text-sm sm:flex-row">
           <div className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:w-auto sm:justify-start lg:gap-x-6">
             <div className="flex items-center gap-2">
               <span className="text-muted-foreground text-xs whitespace-nowrap lg:text-sm">
                 Filas por página
               </span>
               <Select value={String(rowsPerPage)} onValueChange={changeLimit}>
-                <SelectTrigger className="w-[4.5rem]">
+                <SelectTrigger className="min-h-11 w-[4.5rem]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -373,7 +397,7 @@ export default function ReportsTable({ initialData }: Props) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="size-11"
                 disabled={currentPage <= 1}
                 onClick={() => goToPage(1)}
                 aria-label="Ir a la primera página"
@@ -383,7 +407,7 @@ export default function ReportsTable({ initialData }: Props) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="size-11"
                 disabled={currentPage <= 1}
                 onClick={() => goToPage(currentPage - 1)}
                 aria-label="Ir a la página anterior"
@@ -393,7 +417,7 @@ export default function ReportsTable({ initialData }: Props) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="size-11"
                 disabled={!hasMore}
                 onClick={() => goToPage(currentPage + 1)}
                 aria-label="Ir a la página siguiente"
@@ -402,7 +426,7 @@ export default function ReportsTable({ initialData }: Props) {
               </Button>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* Unified Report Modal */}
         <ReportModal

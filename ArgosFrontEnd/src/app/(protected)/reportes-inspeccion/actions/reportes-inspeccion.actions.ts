@@ -7,13 +7,13 @@ import {
   CreateInspectionReportData,
   UpdateInspectionReportData,
   IInspectionReportDetails,
-  IWorkInstructionOption,
+  IWorkInstructionOptionsResult,
 } from "@/app/(protected)/reportes-inspeccion/types/reportes-inspeccion.types";
 import { ACTIVE_CLIENT_COOKIE, parseActiveClientId } from "@/lib/clientScope";
 
 const EXPRESS_BASE_URL = process.env.EXPRESS_BASE_URL;
 
-export async function fetchWorkInstructionsForSelect(): Promise<IWorkInstructionOption[]> {
+export async function fetchWorkInstructionsForSelect(): Promise<IWorkInstructionOptionsResult> {
   try {
     if (!EXPRESS_BASE_URL) {
       throw new Error("EXPRESS_BASE_URL is not defined");
@@ -46,7 +46,7 @@ export async function fetchWorkInstructionsForSelect(): Promise<IWorkInstruction
       throw new Error(json.motive || "Failed to fetch work instructions");
     }
 
-    return (json.data || []).map(
+    const options = (json.data || []).map(
       (wi: {
         id: number;
         start_date: string | null;
@@ -65,9 +65,10 @@ export async function fetchWorkInstructionsForSelect(): Promise<IWorkInstruction
         client_name: wi.client_name,
       })
     );
+    return { options };
   } catch (err) {
     console.error("Fetch work instructions for select error:", err);
-    return [];
+    return { options: [], error: "No fue posible cargar las instrucciones de trabajo." };
   }
 }
 

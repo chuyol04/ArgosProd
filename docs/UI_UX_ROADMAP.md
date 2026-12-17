@@ -1,6 +1,6 @@
 # Argos — Hoja de ruta UI/UX
 
-Actualizado: 23 de noviembre de 2026.
+Actualizado: 17 de diciembre de 2026.
 
 ## Principios
 
@@ -100,7 +100,7 @@ Estado: completada.
 
 ### UI/UX-7 — Experiencia diaria del Inspector
 
-Estado: Bloques 1 y 2 completados. UI/UX-7.1 corrige hallazgos de la primera validación productiva; pendiente comprobarlos en producción con datos reales.
+Estado: Bloques 1 y 2 y correctivo UI/UX-7.1 completados. UI/UX-7.2 implementada en la rama `feature/ui-ux-7-2-inspector`, pendiente de revisión e integración.
 
 - Priorizar el trabajo diario del Inspector con poca experiencia digital.
 - Reducir clics y hacer evidente qué acción sigue en Inicio, Reportes y Detalle.
@@ -136,7 +136,19 @@ Avance correctivo UI/UX-7.1:
 - La interfaz explica la jornada nocturna y conserva el cálculo de horas por inspector sin cambiar campos ni persistencia.
 - Los avisos ámbar del Detalle usan contraste estable en la interfaz clara.
 - TypeScript, ESLint focalizado, suites completas (frontend 11/11, backend 34/34) y build Docker aprobados.
-- Siguiente fase elegida: mejorar el flujo de preparación y seguimiento de Admin/Manager. `/inspections/create` permanece fuera del flujo productivo y no se completará como recorrido paralelo.
+- `/inspections/create` permanece fuera del flujo productivo y no se completará como recorrido paralelo.
+
+Avance UI/UX-7.2 — bandeja operativa del Inspector:
+
+- Alcance aprobado en el [Issue #2 de ArgosProd](https://github.com/chuyol04/ArgosProd/issues/2), Variante A: Inicio enfocado y Reportes como única bandeja.
+- Inicio del Inspector prioriza el primer reporte de la consulta actual, identifica IT, reporte, cliente, servicio, pieza, fecha inicial y totales sólo cuando existen.
+- “Iniciar trabajo preparado” permanece visible y conserva la selección de una instrucción autorizada antes de crear el reporte.
+- Reportes usa tarjetas en móvil y tablet y reserva la tabla para anchos de escritorio que admiten sus columnas sin desplazamiento horizontal.
+- Las acciones distinguen abrir reporte, agregar captura y abrir una captura existente sin inferir estados de cierre o trabajo en curso.
+- El modal de creación muestra el contexto heredado de la IT y mantiene fecha y confirmación obligatorias; no crea reportes al seleccionar una instrucción.
+- Los fallos de carga se separan de los estados vacíos y ofrecen recuperación según el error disponible.
+- No se modificaron backend, esquema, permisos, aislamiento de clientes, cálculos, persistencia, exportación ni rutas.
+- UI/UX-7.3 (caja activa y corrección de cajas temporales) permanece fuera de esta fase.
 
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
