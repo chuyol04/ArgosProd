@@ -100,7 +100,7 @@ Estado: completada.
 
 ### UI/UX-7 — Experiencia diaria del Inspector
 
-Estado: Bloques 1 y 2 y correctivo UI/UX-7.1 completados. UI/UX-7.2 implementada en la rama `feature/ui-ux-7-2-inspector`, pendiente de revisión e integración.
+Estado: Bloques 1 y 2 y correctivo UI/UX-7.1 completados. UI/UX-7.2 integrada en `main` en `a9f9631`; la validación visual detallada por ancho y los estados de error siguen pendientes. No se ha autorizado su despliegue.
 
 - Priorizar el trabajo diario del Inspector con poca experiencia digital.
 - Reducir clics y hacer evidente qué acción sigue en Inicio, Reportes y Detalle.

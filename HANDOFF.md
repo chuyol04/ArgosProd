@@ -2,6 +2,8 @@
 
 Última actualización: 17 de diciembre de 2026.
 
+**Actualización de continuidad:** UI/UX-7.2 y las correcciones del modal se integraron en `main` en `a9f9631`, con autorización del propietario. El propietario informó que revisó Inspector, Manager y Admin sin problemas; sigue pendiente documentar la matriz visual por ancho y los estados de error. La integración no implica despliegue. Las secciones históricas siguientes pueden describir estados anteriores.
+
 ## 1. Estado general
 
 Argos es un sistema de gestión de inspecciones y sorting. La rama activa es `main`; `HEAD` y `origin/main` están en `d898c94`. Las fases UI/UX 0 a 6 están terminadas. UI/UX-7 tiene implementados los Bloques 1 y 2; UI/UX-7.1 corrige tres hallazgos de la primera validación productiva y permanece sin commit.
