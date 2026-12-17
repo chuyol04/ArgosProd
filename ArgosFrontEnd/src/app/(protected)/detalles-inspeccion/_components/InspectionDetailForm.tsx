@@ -195,6 +195,7 @@ export default function InspectionDetailForm({
   const isManagerOrAbove = useMemo(() => {
     return user?.roles?.some((r) => r === "Manager" || r === "Admin") ?? false;
   }, [user?.roles]);
+  const isInspectorOnly = (user?.roles?.includes("Inspector") ?? false) && !isManagerOrAbove;
 
   // Check if inspection is from a past date
   const isPastInspection = useMemo(() => {
@@ -210,7 +211,7 @@ export default function InspectionDetailForm({
     inspection_report_id: detail?.inspection_report_id || reportId || 0,
     serial_numbers: [],
     serial_lots: [],
-    inspector_id: detail?.inspector_id ?? undefined,
+    inspector_id: detail?.inspector_id ?? (isInspectorOnly ? user?.id : undefined),
     hours: detail?.hours ?? undefined,
     week: detail?.week ?? undefined,
     inspection_date: toInputDate(detail?.inspection_date ?? null),
@@ -629,8 +630,8 @@ export default function InspectionDetailForm({
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
             <FormField
               label="Inspector *"
-              value={detail?.inspector_name}
-              isReadOnly={isReadOnly}
+              value={detail?.inspector_name ?? (isInspectorOnly ? user?.name : undefined)}
+              isReadOnly={isReadOnly || isInspectorOnly}
               error={showError("inspector_id")}
               fieldRef={setFieldRef("inspector_id")}
             >

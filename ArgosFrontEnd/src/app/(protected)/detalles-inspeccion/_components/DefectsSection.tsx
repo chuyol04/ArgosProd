@@ -41,6 +41,7 @@ import { uploadFile, getFileCategory } from "@/lib/storage/fileUpload";
 import { MediaItem } from "@/components/ui/media-item";
 import { ISerialLotInput, ISerialNumber } from "@/app/(protected)/detalles-inspeccion/types/detalles-inspeccion.types";
 import { boxDefectQuantity, pendingBoxKey } from "@/lib/inspectionBox";
+import { useUser } from "@/contexts/users/userContext";
 import {
   Plus,
   Pencil,
@@ -93,6 +94,8 @@ export interface DefectsSectionHandle {
 export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionProps>(
   function DefectsSection({ inspectionDetailId, workInstructionId, disabled = false, onTotalQuantityChange, serialBoxes = [], pendingSerialBoxes = [] }, ref) {
   const isPendingMode = inspectionDetailId == null;
+  const { user } = useUser();
+  const canManageInstructions = user?.roles?.some((role) => role === "Admin" || role === "Manager") ?? false;
 
   const [defects, setDefects] = useState<IDefect[]>([]);
   const [incidents, setIncidents] = useState<IIncident[]>([]);
@@ -102,6 +105,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   // Modal form state
   const [selectedDefectId, setSelectedDefectId] = useState<string>("");
+  const [defectSearch, setDefectSearch] = useState("");
   const [selectedBox, setSelectedBox] = useState("");
   const [quantity, setQuantity] = useState("");
   const selectedBoxRejectedQuantity = boxDefectQuantity(isPendingMode
@@ -153,6 +157,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   const resetModal = useCallback(() => {
     setSelectedDefectId("");
+    setDefectSearch("");
     setSelectedBox("");
     setQuantity("");
     setEvidenceFile(null);
@@ -533,7 +538,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Label className="text-sm font-medium flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-amber-500" />
           Defectos Encontrados ({entryCount})
@@ -554,9 +559,11 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
       {!disabled && <p className="text-xs text-muted-foreground">{isPendingMode ? "Los defectos se registrarán cuando guardes el detalle." : "Cada defecto se guarda desde su ventana de captura."}</p>}
 
       {!isLoading && defects.length === 0 && (
-        <p className="text-sm font-medium text-amber-900">
-          Asocia al menos un defecto a la instrucción de trabajo para poder capturarlo.
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm font-medium text-amber-900">Pide a Admin o Manager que agregue un defecto a la instrucción.</p>
+          {canManageInstructions && <a href="/instrucciones-trabajo" target="_blank" rel="noreferrer" className="block text-sm font-medium text-primary underline">Abrir instrucciones en otra pestaña</a>}
+          <Button type="button" variant="outline" className="min-h-11" onClick={async () => setDefects(await fetchDefects(workInstructionId))}>Actualizar defectos</Button>
+        </div>
       )}
 
       {/* Entries list */}
@@ -725,6 +732,10 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
               </Select>
             </div>
             <div className="space-y-2">
+              <Label htmlFor="defect-search">Buscar defecto</Label>
+              <Input id="defect-search" value={defectSearch} onChange={(event) => setDefectSearch(event.target.value)} placeholder="Escribe el nombre del defecto" className="min-h-11" />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="defect-catalog">Defecto de la instrucción de trabajo *</Label>
               <Select
                 value={selectedDefectId}
@@ -735,13 +746,16 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
                   <SelectValue placeholder="Selecciona un defecto asociado..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {defects.map((defect) => (
+                  {defects.filter((defect) => String(defect.id) === selectedDefectId || defect.name.toLocaleLowerCase("es-MX").includes(defectSearch.trim().toLocaleLowerCase("es-MX"))).map((defect) => (
                     <SelectItem key={defect.id} value={String(defect.id)}>
                       {defect.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {defectSearch && !defects.some((defect) => defect.name.toLocaleLowerCase("es-MX").includes(defectSearch.trim().toLocaleLowerCase("es-MX"))) && <p className="text-sm text-muted-foreground">No se encontró el defecto. Pide a Admin o Manager que lo agregue a la instrucción.</p>}
+              {canManageInstructions && <a href="/instrucciones-trabajo" target="_blank" rel="noreferrer" className="block text-sm font-medium text-primary underline">Agregar defecto en instrucciones (abre otra pestaña)</a>}
+              <Button type="button" variant="outline" className="min-h-11" onClick={async () => setDefects(await fetchDefects(workInstructionId))}>Actualizar defectos</Button>
             </div>
 
             {/* Quantity */}

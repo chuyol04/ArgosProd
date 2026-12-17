@@ -1,5 +1,5 @@
 import MysqlClient from '../connections/mysqldb.js';
-import { isManagerOrAbove } from '../lib/constants/roles.js';
+import { isManagerOrAbove, isInspectorOnly } from '../lib/constants/roles.js';
 import userHelper from '../lib/helpers/userHelpers.js';
 import { sanitizeDateField, sanitizeTimeField, todayLocalDateString, isoWeekFromDate } from '../lib/helpers/dateTimeHelpers.js';
 import { appendServiceAccessScope, resolveClientScope } from '../lib/helpers/clientScope.js';
@@ -36,7 +36,7 @@ export async function createDetalleInspeccion(req, res) {
     const {
       inspection_report_id,
       lot_number,
-      inspector_id,
+      inspector_id: requestedInspectorId,
       hours,
       week,
       inspection_date,
@@ -52,6 +52,10 @@ export async function createDetalleInspeccion(req, res) {
       serial_numbers,
       serial_lots
     } = req.body || {};
+
+    const requester = res.locals.requester;
+    if (!requester || (!isInspectorOnly(requester.roles) && !isManagerOrAbove(requester.roles))) return res.status(403).json({ success: false, motive: 'Usuario no autorizado.' });
+    const inspector_id = isInspectorOnly(requester.roles) ? requester.id : requestedInspectorId;
 
     if (!Number.isInteger(Number(inspection_report_id)) || Number(inspection_report_id) <= 0 ||
         !Number.isInteger(Number(inspector_id)) || Number(inspector_id) <= 0 ||
@@ -363,11 +367,17 @@ export async function updateDetalleInspeccion(req, res) {
 
     // Check existence and get inspection_date
     const [exist] = await MysqlClient.execute(
-      'SELECT id, inspection_date, inspected_pieces, accepted_pieces, rejected_pieces, reworked_pieces FROM inspection_details WHERE id = ? LIMIT 1',
+      'SELECT id, inspector_id, inspection_date, inspected_pieces, accepted_pieces, rejected_pieces, reworked_pieces FROM inspection_details WHERE id = ? LIMIT 1',
       [id]
     );
     if (exist.length === 0) {
       return res.status(404).json({ success: false, motive: 'Inspection Detail not found' });
+    }
+
+    const requester = res.locals.requester;
+    if (!requester || (!isInspectorOnly(requester.roles) && !isManagerOrAbove(requester.roles))) return res.status(403).json({ success: false, motive: 'Usuario no autorizado.' });
+    if (isInspectorOnly(requester.roles) && payload.inspector_id !== undefined && Number(payload.inspector_id) !== Number(exist[0].inspector_id)) {
+      return res.status(403).json({ success: false, motive: 'Solo Admin o Manager pueden cambiar el inspector.' });
     }
 
     if (PIECE_FIELDS.some((field) => Object.prototype.hasOwnProperty.call(payload, field))) {

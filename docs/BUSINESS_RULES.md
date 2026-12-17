@@ -83,6 +83,7 @@ Los roles existentes son `Admin`, `Manager`, `Inspector` y `Cliente`. No existen
 ## 5. Detalles y cajas
 
 - Un detalle representa la jornada o captura de un inspector dentro de un reporte.
+- Al crear un detalle, un Inspector queda asociado a su propia cuenta autenticada. Admin y Manager pueden seleccionar al inspector; si una cuenta tiene varios roles, prevalece la facultad de Admin/Manager. Solo Admin y Manager pueden cambiar el inspector de un detalle existente; las capturas históricas conservan su asociación.
 - Un detalle admite hasta 20 cajas en `inspection_detail_serial_numbers`.
 - Cada caja requiere al menos serie o lote. Una caja solo con lote guarda `serial_number` como `NULL`.
 - La serie se normaliza en mayúsculas y no puede repetirse dentro del mismo detalle.

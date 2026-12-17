@@ -13,6 +13,7 @@ const request = () => ({ body: {
 } });
 const response = () => ({
   statusCode: 200,
+  locals: { requester: { id: 2, roles: ['Admin'] } },
   status(code) { this.statusCode = code; return this; },
   json(body) { this.body = body; return this; },
 });
@@ -74,6 +75,44 @@ test('create persists NULL series, numeric counts and calculated totals in one t
   assert.deepEqual(writes[0].values.slice(12, 14), ['20:00:00', '08:00:00']);
   assert.deepEqual(writes[1].values, [1, null, '7015256760', 840, 838, 2, 0]);
   assert.deepEqual(res.body.serial_numbers.map((item) => item.id), [2, 3]);
+});
+
+test('inspector identity comes from the session; manager can select another user', async (t) => {
+  t.mock.method(MysqlClient, 'execute', async () => [[{ id: 1 }]]);
+  const writes = [];
+  t.mock.method(MysqlClient, 'getConnection', async () => ({
+    beginTransaction: async () => {},
+    execute: async (sql, values) => { writes.push({ sql, values }); return [{ insertId: writes.length }]; },
+    commit: async () => {}, rollback: async () => {}, release: () => {},
+  }));
+  const inspector = response();
+  inspector.locals.requester = { id: 7, roles: ['Inspector'] };
+  await createDetalleInspeccion(request(), inspector);
+  assert.equal(inspector.statusCode, 201);
+  assert.equal(writes[0].values[2], 7);
+  const manager = response();
+  manager.locals.requester = { id: 7, roles: ['Inspector', 'Manager'] };
+  await createDetalleInspeccion(request(), manager);
+  assert.equal(manager.statusCode, 201);
+  assert.equal(writes[2].values[2], 2);
+});
+
+test('inspector cannot reassign an existing detail', async (t) => {
+  t.mock.method(MysqlClient, 'execute', async () => [[{ id: 1, inspector_id: 2, inspection_date: null }]]);
+  const res = response();
+  res.locals.requester = { id: 7, roles: ['Inspector'] };
+  await updateDetalleInspeccion({ params: { id: 1 }, body: { inspector_id: 7 } }, res);
+  assert.equal(res.statusCode, 403);
+});
+
+test('unrecognized or missing requester cannot create a detail', async (t) => {
+  t.mock.method(MysqlClient, 'execute', () => assert.fail('Must not query before authorization'));
+  for (const requester of [null, { id: 9, roles: [] }]) {
+    const res = response();
+    res.locals.requester = requester;
+    await createDetalleInspeccion(request(), res);
+    assert.equal(res.statusCode, 403);
+  }
 });
 
 test('create rejects invalid rows and required fields without writing', async (t) => {

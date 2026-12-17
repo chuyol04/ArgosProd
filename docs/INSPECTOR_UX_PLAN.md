@@ -69,6 +69,12 @@ El propietario aprobó en el [Issue #2 de ArgosProd](https://github.com/chuyol04
 - Ausencia de datos, carga y error son estados distintos. Los totales opcionales no se convierten visualmente en cero cuando no fueron entregados.
 - UI/UX-7.3, hora final en revisión, borradores, estados de cierre, backend y `/inspections/create` quedan fuera.
 
+## Decisión de identidad para UI/UX-7.3
+
+- Al crear un detalle, un usuario con rol Inspector se identifica automáticamente con su propia cuenta; el backend debe comprobar la identidad, no solo la interfaz.
+- Admin y Manager pueden elegir el inspector al capturar o corregir un detalle. Admin continúa creando las cuentas y asignando roles desde Usuarios.
+- Conservar el inspector de los detalles históricos; definir y probar las reglas de edición y la precedencia para cuentas con varios roles antes de implementar.
+
 ## Métricas
 
 Antes de implementar, medir el flujo actual con Inspectores representativos; después, repetir exactamente las mismas tareas.
@@ -196,7 +202,7 @@ Tareas propuestas:
 - Mostrar cuánto rechazo falta por asignar a defectos en cada caja.
 - Ofrecer únicamente los defectos de la instrucción, con búsqueda si la lista es larga.
 - UI/UX-7.3: permitir escribir para buscar defectos y volver a la captura con la selección y los datos ya introducidos. Si falta un defecto, ofrecer una vía para agregarlo y retomar la captura sin perderla. El propietario solicitó esta mejora tras probar el flujo.
-- Antes de implementar el alta del defecto faltante, definir si el Inspector lo registra directamente o solicita su incorporación a Admin/Manager: actualmente el backend restringe escrituras de catálogos e instrucciones al Inspector. Definir también cómo se asocia a la instrucción y persiste, con pruebas de autorización; no dar por aprobados cambios de permisos o contratos.
+- Decisión del propietario: Admin o Manager incorporan el defecto faltante a la instrucción; el Inspector no recibe permisos de catálogo. La captura permite volver a consultar los defectos sin descartar los datos pendientes.
 - Priorizar “Tomar foto” en móvil y conservar “Elegir archivo”.
 - Mostrar miniatura, progreso de carga, éxito, fallo y reintento sin perder la captura.
 - Confirmar antes de abandonar la pantalla si existen cambios locales sin guardar.

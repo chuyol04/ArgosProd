@@ -150,6 +150,8 @@ Avance UI/UX-7.2 — bandeja operativa del Inspector:
 - No se modificaron backend, esquema, permisos, aislamiento de clientes, cálculos, persistencia, exportación ni rutas.
 - UI/UX-7.3 (caja activa y corrección de cajas temporales) permanece fuera de esta fase.
 
+Avance UI/UX-7.3 en rama de trabajo: identidad automática del Inspector aplicada en interfaz y backend; Admin y Manager conservan la selección. Se añadió edición de cajas pendientes conservando su identidad, búsqueda y actualización de defectos, y ajustes de ancho móvil. Pendientes la comprobación visual en teléfono y la revisión integral de la fase antes de integrar o desplegar.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado
