@@ -41,6 +41,7 @@ import {
   calculateWorkedHours,
   isoWeekFromDate,
   isInvalidTimeRange,
+  isOvernightTimeRange,
   isValidTimeFormat,
 } from "@/lib/dateTimeUtils";
 
@@ -112,7 +113,7 @@ function validateFormData(
     isValidTimeFormat(data.start_time) &&
     isInvalidTimeRange(data.start_time, data.end_time)
   ) {
-    errors.end_time = "La hora de fin debe ser posterior a la hora de inicio.";
+    errors.end_time = "La hora de inicio y la hora de fin no pueden ser iguales.";
   }
 
   return errors;
@@ -285,6 +286,10 @@ export default function InspectionDetailForm({
   // derived while editing/creating - the field itself stays read-only.
   const computedHours = useMemo(
     () => calculateWorkedHours(formData.start_time, formData.end_time),
+    [formData.start_time, formData.end_time]
+  );
+  const isOvernightShift = useMemo(
+    () => isOvernightTimeRange(formData.start_time, formData.end_time),
     [formData.start_time, formData.end_time]
   );
 
@@ -592,12 +597,12 @@ export default function InspectionDetailForm({
           this box, inherited read-only from the parent report. Not the same
           as a "Defecto" (what was actually found), captured further below. */}
       {reportProblem && (
-        <Card className="border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20">
+        <Card className="border-amber-300 bg-amber-50">
           <CardContent className="py-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
               Problema / Condición Revisada
             </p>
-            <p className="mt-1 text-sm font-medium whitespace-pre-wrap text-amber-900 dark:text-amber-100">
+            <p className="mt-1 text-sm font-medium whitespace-pre-wrap text-amber-950">
               {reportProblem}
             </p>
           </CardContent>
@@ -792,6 +797,11 @@ export default function InspectionDetailForm({
               placeholder="Se calcula con hora inicio/fin"
             />
           </FormField>
+          {isOvernightShift && (
+            <p className="col-span-full text-sm font-medium text-foreground" aria-live="polite">
+              La hora de fin corresponde al día siguiente. Total: {computedHours} horas.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -837,7 +847,7 @@ export default function InspectionDetailForm({
         </CardHeader>
         <CardContent className="space-y-3">
           {defectsMismatch && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
                 La suma de los defectos ({defectsTotalQuantity}) no coincide con las piezas

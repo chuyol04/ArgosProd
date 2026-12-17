@@ -169,12 +169,20 @@ export async function fetchReportOptions(): Promise<IReportOption[]> {
     return (json.data ?? []).map(
       (r: {
         id: number;
+        work_instruction_id: number;
         part_name: string;
         service_name: string;
+        problem: string | null;
+        inspection_mode: "rate" | "full_time";
+        inspection_rate_per_hour: number | null;
       }) => ({
         id: r.id,
+        work_instruction_id: r.work_instruction_id,
         part_name: r.part_name,
         service_name: r.service_name,
+        problem: r.problem,
+        inspection_mode: r.inspection_mode,
+        inspection_rate_per_hour: r.inspection_rate_per_hour,
       })
     );
   } catch (error) {

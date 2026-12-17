@@ -99,21 +99,23 @@ function parseTimeToMinutes(value: string | null | undefined): number | null {
 /**
  * Worked hours = end_time - start_time, for a single inspector's own
  * report (never summed across inspectors, never multiplied by headcount).
- * Returns `null` when either time is missing or end isn't strictly after
- * start (an invalid range we never silently "fix" into a wrong number).
+ * When end is earlier than start, the shift finishes the following day.
+ * Equal times remain invalid because they are ambiguous (0 or 24 hours).
  */
 export function calculateWorkedHours(
   startTime: string | null | undefined,
   endTime: string | null | undefined
 ): number | null {
+  if (!isValidTimeFormat(startTime) || !isValidTimeFormat(endTime)) return null;
   const start = parseTimeToMinutes(startTime);
   const end = parseTimeToMinutes(endTime);
   if (start === null || end === null) return null;
-  if (end <= start) return null;
-  return Math.round(((end - start) / 60) * 100) / 100;
+  if (end === start) return null;
+  const elapsedMinutes = end < start ? end + 24 * 60 - start : end - start;
+  return Math.round((elapsedMinutes / 60) * 100) / 100;
 }
 
-/** True when both times are present but end_time isn't strictly after start_time. */
+/** Equal start/end times are ambiguous and cannot produce a safe duration. */
 export function isInvalidTimeRange(
   startTime: string | null | undefined,
   endTime: string | null | undefined
@@ -121,7 +123,16 @@ export function isInvalidTimeRange(
   const start = parseTimeToMinutes(startTime);
   const end = parseTimeToMinutes(endTime);
   if (start === null || end === null) return false;
-  return end <= start;
+  return end === start;
+}
+
+/** True when a valid time range crosses midnight into the following day. */
+export function isOvernightTimeRange(
+  startTime: string | null | undefined,
+  endTime: string | null | undefined
+): boolean {
+  if (!isValidTimeFormat(startTime) || !isValidTimeFormat(endTime)) return false;
+  return parseTimeToMinutes(endTime)! < parseTimeToMinutes(startTime)!;
 }
 
 /** `true` for a well-formed 'HH:MM' 24-hour string (00:00–23:59). */

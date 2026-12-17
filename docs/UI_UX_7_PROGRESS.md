@@ -175,3 +175,16 @@ Al reanudar en otra sesión:
 - Pruebas completas aprobadas: frontend 9/9 y backend 34/34. Frontend conserva las advertencias conocidas `MODULE_TYPELESS_PACKAGE_JSON`.
 - La base local sigue sin la migración de `inspection_mode`; por ello la validación visual usó el formulario sin reporte poblado y no ejercitó el modal de defecto con datos reales.
 - Siguiente paso: recorrido real en producción por el usuario y registro de hallazgos reproducibles.
+
+### 17 de diciembre de 2026 — UI/UX-7.1, hallazgos productivos
+
+- La primera revisión en producción confirmó tres diferencias reproducibles: bajo contraste en avisos ámbar, catálogo de defectos ausente antes del primer guardado y rechazo de jornadas que cruzan medianoche.
+- Corregido el mapeo de opciones de reporte para conservar `work_instruction_id`, problema, modalidad y rate; el mecanismo existente de defectos pendientes puede operar desde la creación.
+- Horarios con fin anterior al inicio se calculan hasta el día siguiente y muestran esa interpretación; inicio y fin iguales siguen siendo inválidos. Backend y frontend aceptan la misma regla sin cambios de esquema o payload.
+- Añadidas pruebas focalizadas para horario normal, nocturno, igual y malformado; la prueba de creación backend verifica persistencia de 20:00 a 08:00 como 12 horas.
+- TypeScript aprobado. ESLint focalizado sin errores y con las dos advertencias preexistentes por `<img>` en `DefectsSection.tsx`. Pruebas focalizadas aprobadas: frontend 2/2 y backend 8/8.
+- El detector Impeccable no reportó hallazgos en los archivos modificados; sólo conserva dos advertencias en `graphify-out/graph.html`, fuera del producto.
+- Decisión posterior a UI/UX-7: continuar con la experiencia Admin/Manager. No completar `/inspections/create`, porque duplicaría la ruta productiva que inicia en Reportes.
+- Suites completas aprobadas: frontend 11/11 y backend 34/34. Build Docker de frontend y backend aprobado; conserva la advertencia conocida de `EXPRESS_BASE_URL` al prerenderizar `/inspections/create`.
+- Los contenedores locales quedaron saludables; MySQL conserva el puerto local 3308 porque otro proyecto utiliza 3307. No se modificó `docker-compose.yml` de forma permanente.
+- Pendiente antes de cerrar: comprobación autenticada en 390 px y 1440 px con un reporte que tenga defectos configurados y una jornada nocturna.

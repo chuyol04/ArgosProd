@@ -61,12 +61,17 @@ test('create persists NULL series, numeric counts and calculated totals in one t
     release: () => events.push('release'),
   }));
   const req = request();
+  req.body.start_time = '20:00';
+  req.body.end_time = '08:00';
+  req.body.hours = 12;
   req.body.serial_lots = [box, box];
   const res = response();
   await createDetalleInspeccion(req, res);
   assert.equal(res.statusCode, 201);
   assert.deepEqual(events, ['begin', 'commit', 'release']);
   assert.deepEqual(writes[0].values.slice(8, 12), [1680, 1676, 4, 0]);
+  assert.deepEqual(writes[0].values.slice(3, 4), [12]);
+  assert.deepEqual(writes[0].values.slice(12, 14), ['20:00:00', '08:00:00']);
   assert.deepEqual(writes[1].values, [1, null, '7015256760', 840, 838, 2, 0]);
   assert.deepEqual(res.body.serial_numbers.map((item) => item.id), [2, 3]);
 });
@@ -77,7 +82,7 @@ test('create rejects invalid rows and required fields without writing', async (t
   for (const override of [
     { inspector_id: null }, { inspection_report_id: 0 }, { shift: '' },
     { inspection_date: '' }, { manufacture_date: '2026-02-30' },
-    { start_time: '25:00' }, { end_time: '07:00' },
+    { start_time: '25:00' }, { end_time: '08:00' },
     { serial_lots: [box, { ...box, lot_number: '' }] },
     { serial_lots: [{ ...box, rejected_pieces: 841 }] },
   ]) {

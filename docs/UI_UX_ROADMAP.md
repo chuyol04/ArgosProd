@@ -100,7 +100,7 @@ Estado: completada.
 
 ### UI/UX-7 — Experiencia diaria del Inspector
 
-Estado: implementación de Bloques 1 y 2 completada; pendiente validación productiva con datos reales por el usuario.
+Estado: Bloques 1 y 2 completados. UI/UX-7.1 corrige hallazgos de la primera validación productiva; pendiente comprobarlos en producción con datos reales.
 
 - Priorizar el trabajo diario del Inspector con poca experiencia digital.
 - Reducir clics y hacer evidente qué acción sigue en Inicio, Reportes y Detalle.
@@ -128,6 +128,15 @@ Avance del Bloque 2:
 - Controles modificados usan objetivos táctiles de 44 px y el formulario no introduce scroll anidado.
 - Validación autenticada aprobada en 390 px y 1440 px, sin desbordamiento horizontal.
 - TypeScript, ESLint focalizado, build Docker y suites completas (frontend 9/9, backend 34/34) aprobados.
+
+Avance correctivo UI/UX-7.1:
+
+- La creación inicial carga la instrucción asociada al reporte y permite preparar defectos antes del primer guardado.
+- Los horarios con fin anterior al inicio se interpretan como jornadas que terminan al día siguiente; horas iguales permanecen inválidas.
+- La interfaz explica la jornada nocturna y conserva el cálculo de horas por inspector sin cambiar campos ni persistencia.
+- Los avisos ámbar del Detalle usan contraste estable en la interfaz clara.
+- TypeScript, ESLint focalizado, suites completas (frontend 11/11, backend 34/34) y build Docker aprobados.
+- Siguiente fase elegida: mejorar el flujo de preparación y seguimiento de Admin/Manager. `/inspections/create` permanece fuera del flujo productivo y no se completará como recorrido paralelo.
 
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 

@@ -554,7 +554,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
       {!disabled && <p className="text-xs text-muted-foreground">{isPendingMode ? "Los defectos se registrarán cuando guardes el detalle." : "Cada defecto se guarda desde su ventana de captura."}</p>}
 
       {!isLoading && defects.length === 0 && (
-        <p className="text-sm text-amber-700 dark:text-amber-300">
+        <p className="text-sm font-medium text-amber-900">
           Asocia al menos un defecto a la instrucción de trabajo para poder capturarlo.
         </p>
       )}

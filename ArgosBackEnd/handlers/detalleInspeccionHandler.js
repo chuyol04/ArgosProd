@@ -81,8 +81,8 @@ export async function createDetalleInspeccion(req, res) {
     if (safeManufactureDate > safeInspectionDate) {
       return res.status(400).json({ success: false, motive: 'Manufactura no puede ser posterior a inspección.' });
     }
-    if (![safeStartTime, safeEndTime].every((time) => /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time || '')) || safeEndTime <= safeStartTime) {
-      return res.status(400).json({ success: false, motive: 'Captura horas válidas; fin debe ser posterior a inicio.' });
+    if (![safeStartTime, safeEndTime].every((time) => /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time || '')) || safeEndTime === safeStartTime) {
+      return res.status(400).json({ success: false, motive: 'Captura horas válidas; inicio y fin no pueden ser iguales.' });
     }
     const cleanSerials = normalizeInspectionBoxes(serial_lots || serial_numbers, lot_number);
     const totals = cleanSerials.reduce((sum, serial) => {
