@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Building2, Compass, Menu } from "lucide-react";
 import { useUser } from "@/contexts/users/userContext";
-import { ACTIVE_CLIENT_COOKIE } from "@/lib/clientScope";
+import { ACTIVE_CLIENT_COOKIE, CLIENT_SCOPE_CHANGE_EVENT } from "@/lib/clientScope";
 
 interface HeaderProps {
     onMenuClick: () => void;
@@ -36,12 +36,20 @@ export default function Header({ onMenuClick, menuOpen }: HeaderProps) {
     }, [user?.active_client_id]);
 
     const handleClientChange = (value: string) => {
+        const detail = { discardPending: false };
+        const event = new CustomEvent(CLIENT_SCOPE_CHANGE_EVENT, { cancelable: true, detail });
+        if (!window.dispatchEvent(event)) return;
         setActiveClientId(value);
         const secure = window.location.protocol === "https:" ? "; Secure" : "";
         document.cookie =
             value === "all"
                 ? `${ACTIVE_CLIENT_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0${secure}`
                 : `${ACTIVE_CLIENT_COOKIE}=${value}; Path=/; SameSite=Lax${secure}`;
+
+        if (detail.discardPending) {
+            window.location.assign("/reportes-inspeccion");
+            return;
+        }
 
         startClientTransition(() => {
             if (window.location.search) {

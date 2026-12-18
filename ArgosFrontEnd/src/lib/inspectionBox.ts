@@ -1,5 +1,14 @@
 import type { ISerialLotInput } from "@/app/(protected)/detalles-inspeccion/types/detalles-inspeccion.types";
 
+export function sumInspectionBoxes(boxes: ISerialLotInput[]) {
+  return boxes.reduce((totals, box) => ({
+    inspected_pieces: totals.inspected_pieces + box.inspected_pieces,
+    rejected_pieces: totals.rejected_pieces + box.rejected_pieces,
+    accepted_pieces: totals.accepted_pieces + box.accepted_pieces,
+    reworked_pieces: totals.reworked_pieces + box.reworked_pieces,
+  }), { inspected_pieces: 0, rejected_pieces: 0, accepted_pieces: 0, reworked_pieces: 0 });
+}
+
 export function boxDefectQuantity(box?: { rejected_pieces: number | null }): number | null {
   const quantity = box?.rejected_pieces;
   return typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 0

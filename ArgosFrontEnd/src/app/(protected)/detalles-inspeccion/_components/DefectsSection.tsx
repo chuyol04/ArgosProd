@@ -536,6 +536,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   }
 
   const entryCount = isPendingMode ? pendingDefects.length : incidents.length;
+  const distributionWarning = !disabled ? validateDistribution() : null;
   return (
     <div className="space-y-3">
       {/* Header */}
@@ -558,6 +559,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
       </div>
 
       {!disabled && <p className="text-xs text-muted-foreground">{isPendingMode ? "Los defectos se registrarán cuando guardes el detalle." : "Cada defecto se guarda desde su ventana de captura."}</p>}
+      {distributionWarning && <p role="status" className="text-sm text-amber-900">{distributionWarning} Revisa los defectos de esa caja.</p>}
 
       {!isLoading && defects.length === 0 && (
         <div className="space-y-2">

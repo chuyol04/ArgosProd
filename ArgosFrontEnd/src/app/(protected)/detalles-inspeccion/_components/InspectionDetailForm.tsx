@@ -31,7 +31,8 @@ import {
 import { DefectsSection, DefectsSectionHandle } from "./DefectsSection";
 import { SerialNumbersInput } from "./SerialNumbersInput";
 import { PendingBoxes } from "./PendingBoxes";
-import { pendingBoxKey, validateInspectionBox } from "@/lib/inspectionBox";
+import { pendingBoxKey, sumInspectionBoxes, validateInspectionBox } from "@/lib/inspectionBox";
+import { CLIENT_SCOPE_CHANGE_EVENT } from "@/lib/clientScope";
 import {
   toDateInputValue,
   toTimeInputValue,
@@ -180,6 +181,7 @@ export default function InspectionDetailForm({
   const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<string | null>(null);
   const defectsSectionRef = useRef<DefectsSectionHandle>(null);
+  const allowDiscardNavigation = useRef(false);
   const [boxDraftDirty, setBoxDraftDirty] = useState(false);
 
   // Required-field validation: errors are computed continuously but only
@@ -273,7 +275,15 @@ export default function InspectionDetailForm({
 
   useEffect(() => {
     if (!hasPendingBoxes) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const warn = (event: BeforeUnloadEvent) => { if (!allowDiscardNavigation.current) { event.preventDefault(); event.returnValue = ""; } };
+    const warnClientChange = (event: Event) => {
+      if (!window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura y cambiar de cliente?")) {
+        event.preventDefault();
+        return;
+      }
+      allowDiscardNavigation.current = true;
+      (event as CustomEvent<{ discardPending: boolean }>).detail.discardPending = true;
+    };
     const warnLink = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest("a[href]") as HTMLAnchorElement | null;
@@ -281,8 +291,9 @@ export default function InspectionDetailForm({
       if (!window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
+    window.addEventListener(CLIENT_SCOPE_CHANGE_EVENT, warnClientChange);
     document.addEventListener("click", warnLink, true);
-    return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", warnLink, true); };
+    return () => { window.removeEventListener("beforeunload", warn); window.removeEventListener(CLIENT_SCOPE_CHANGE_EVENT, warnClientChange); document.removeEventListener("click", warnLink, true); };
   }, [hasPendingBoxes]);
 
   const handleInputChange = (
@@ -294,7 +305,7 @@ export default function InspectionDetailForm({
 
   const [serialBoxes, setSerialBoxes] = useState(detail?.serial_numbers ?? []);
   const handlePendingSerialsChange = useCallback((values: ISerialLotInput[]) => {
-    setFormData((previous) => ({ ...previous, serial_lots: values }));
+    setFormData((previous) => ({ ...previous, serial_lots: values, ...sumInspectionBoxes(values) }));
   }, []);
   const handleSerialTotalsChange = useCallback((totals: {
     inspected_pieces: number;
@@ -385,6 +396,7 @@ export default function InspectionDetailForm({
     if (isCreate && boxDraftDirty) {
       setError("Agrega o actualiza la caja activa antes de guardar el detalle.");
       fieldRefs.current.serial_numbers?.scrollIntoView({ block: "center" });
+      fieldRefs.current.serial_numbers?.querySelector<HTMLElement>("[data-box-save]")?.focus();
       return;
     }
 
@@ -874,12 +886,12 @@ export default function InspectionDetailForm({
             />}
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-4" aria-live="polite">
+          {!isCreate && <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 sm:grid-cols-4" aria-live="polite">
             <FormField label="Inspeccionadas" value={formData.inspected_pieces ?? 0} isReadOnly valueClassName="text-base" />
             <FormField label="Aceptadas" value={formData.accepted_pieces ?? 0} isReadOnly valueClassName="text-base text-green-600" />
             <FormField label="Rechazadas" value={formData.rejected_pieces ?? 0} isReadOnly valueClassName="text-base text-red-600" />
             <FormField label="Retrabajadas" value={formData.reworked_pieces ?? 0} isReadOnly valueClassName="text-base text-yellow-600" />
-          </div>
+          </div>}
         </CardContent>
       </Card>
 

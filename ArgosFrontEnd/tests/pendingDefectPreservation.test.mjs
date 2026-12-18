@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+import React from 'react';
+import { act, create } from 'react-test-renderer';
+import ts from 'typescript';
+import { boxDefectQuantity, pendingBoxKey } from '../src/lib/inspectionBox.ts';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const source = new URL('../src/app/(protected)/detalles-inspeccion/_components/DefectsSection.tsx', import.meta.url);
+const nativeRequire = createRequire(source);
+const controls = new Proxy({}, { get: (_, name) => name === '__esModule' ? true : ({ children, ...props }) => React.createElement(String(name), props, children) });
+const mockedRequire = (name) => {
+  if (name === 'react' || name === 'react/jsx-runtime') return nativeRequire(name);
+  if (name === 'lucide-react' || name.startsWith('@/components/ui/')) return controls;
+  if (name.endsWith('/userContext')) return { useUser: () => ({ user: { roles: ['Inspector'] } }) };
+  if (name.endsWith('/inspectionBox')) return { boxDefectQuantity, pendingBoxKey };
+  if (name.includes('/actions/incidents.actions')) return { fetchDefects: async () => [{ id: 1, name: 'Defecto' }] };
+  if (name.endsWith('/storage/deleteMedia')) return { deleteMediaIfExists: async () => {} };
+  if (name.endsWith('/storage/fileUpload')) return { getFileCategory: () => 'image', uploadFile: async () => { throw new Error('No upload expected'); } };
+  return nativeRequire(name);
+};
+const compiled = { exports: {} };
+runInNewContext(ts.transpileModule(readFileSync(source, 'utf8'), {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+}).outputText, { exports: compiled.exports, require: mockedRequire, crypto: { randomUUID: () => 'defect-1' }, URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} }, alert: (message) => { throw new Error(message); } });
+
+test('editing a pending box preserves defect and photo, and reports a mismatch', async () => {
+  const box = { client_id: 'box-1', serial_number: '', lot_number: 'LOTE', inspected_pieces: 10, rejected_pieces: 2, accepted_pieces: 8, reworked_pieces: 0 };
+  const ref = React.createRef();
+  const props = { inspectionDetailId: null, workInstructionId: 1, pendingSerialBoxes: [box], ref };
+  let root;
+  await act(async () => { root = create(React.createElement(compiled.exports.DefectsSection, props)); await new Promise((resolve) => setImmediate(resolve)); });
+  await act(async () => root.root.findAllByType('Select')[0].props.onValueChange('box-1'));
+  await act(async () => root.root.findAllByType('Select')[1].props.onValueChange('1'));
+  await act(async () => root.root.findByProps({ id: 'quantity' }).props.onChange({ target: { value: '2' } }));
+  const file = { name: 'foto.png', size: 10, type: 'image/png' };
+  await act(async () => root.root.findAllByType('input').find((input) => input.props.type === 'file').props.onChange({ target: { files: [file], value: 'foto.png' } }));
+  const add = () => root.root.findAllByType('Button').find((button) => button.props.children === 'Agregar defecto');
+  await act(async () => { await add().props.onClick(); });
+  assert.equal(ref.current.hasPendingDefectsForBox('box-1'), true);
+  assert.equal(root.root.findAllByType('img').some((image) => image.props.src === 'blob:test'), true);
+  await act(async () => root.update(React.createElement(compiled.exports.DefectsSection, { ...props, pendingSerialBoxes: [{ ...box, rejected_pieces: 1, accepted_pieces: 9 }] })));
+  assert.match(ref.current.validateDistribution(), /1 piezas rechazadas, pero 2 distribuidas/);
+  assert.match(JSON.stringify(root.toJSON()), /Revisa los defectos de esa caja/);
+  assert.equal(ref.current.hasPendingDefectsForBox('box-1'), true);
+  assert.equal(root.root.findAllByType('img').some((image) => image.props.src === 'blob:test'), true);
+  await act(async () => root.unmount());
+});

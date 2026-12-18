@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import ts from 'typescript';
-import { calculateAccepted, validateInspectionBox, pendingBoxKey } from '../src/lib/inspectionBox.ts';
+import { calculateAccepted, sumInspectionBoxes, validateInspectionBox, pendingBoxKey } from '../src/lib/inspectionBox.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const source = new URL('../src/app/(protected)/detalles-inspeccion/_components/PendingBoxes.tsx', import.meta.url);
@@ -15,12 +15,12 @@ const controls = new Proxy({}, { get: (_, name) => name === '__esModule' ? true 
 const mockedRequire = (name) => {
   if (name === 'react' || name === 'react/jsx-runtime') return nativeRequire(name);
   if (name.startsWith('@/components/ui/')) return controls;
-  if (name.endsWith('/inspectionBox')) return { calculateAccepted, validateInspectionBox };
+  if (name.endsWith('/inspectionBox')) return { calculateAccepted, sumInspectionBoxes, validateInspectionBox };
   return nativeRequire(name);
 };
 const compiled = { exports: {} };
 let confirmResult = true;
-const window = { confirm: () => confirmResult };
+const window = { confirm: () => confirmResult, matchMedia: () => ({ matches: false }) };
 runInNewContext(ts.transpileModule(readFileSync(source, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText, { exports: compiled.exports, require: mockedRequire, window, crypto: { randomUUID: () => 'new-box' } });
@@ -50,11 +50,30 @@ test('switching boxes preserves the draft when the user cancels', async () => {
   const { root } = await setup();
   const input = root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Número de lote');
   await act(async () => input.props.onChange({ target: { value: 'NUEVO' } }));
-  confirmResult = false;
   await act(async () => root.root.findByType('button').props.onClick());
+  await act(async () => root.root.findAllByType('Button').find((item) => item.props.children === 'Seguir editando').props.onClick());
   assert.equal(root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Número de lote').props.value, 'NUEVO');
   confirmResult = true;
   await act(async () => root.unmount());
+});
+
+test('switching can retain a valid new draft or stay when it is invalid', async () => {
+  const { root, changes } = await setup();
+  const lot = root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Número de lote');
+  await act(async () => lot.props.onChange({ target: { value: 'OTRO' } }));
+  await act(async () => root.root.findByType('button').props.onClick());
+  await act(async () => root.root.findAllByType('Button').find((item) => item.props.children === 'Conservar y cambiar').props.onClick());
+  assert.equal(changes[0][1].client_id, 'new-box');
+  assert.equal(root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Número de lote').props.value, 'LOTE');
+  await act(async () => root.unmount());
+  const second = await setup();
+  const invalid = second.root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Inspeccionadas');
+  await act(async () => invalid.props.onChange({ target: { value: '-1' } }));
+  await act(async () => second.root.root.findByType('button').props.onClick());
+  await act(async () => second.root.root.findAllByType('Button').find((item) => item.props.children === 'Conservar y cambiar').props.onClick());
+  assert.match(text(second.root), /serie o un lote|cantidades/i);
+  assert.equal(second.changes.length, 0);
+  await act(async () => second.root.unmount());
 });
 
 test('a box with pending defects cannot be removed', async () => {
