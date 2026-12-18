@@ -15,8 +15,10 @@ const source = new URL('../src/app/(protected)/detalles-inspeccion/_components/I
 const nativeRequire = createRequire(source);
 const controls = new Proxy({}, { get: (_, name) => name === '__esModule' ? true : ({ children, ...props }) => React.createElement(String(name), props, children) });
 const PendingBoxes = (props) => React.createElement('PendingBoxes', props);
+let defectFailures = [];
+let createCount = 0;
 const DefectsSection = React.forwardRef((props, ref) => {
-  React.useImperativeHandle(ref, () => ({ validateDistribution: () => null, hasPendingDefectsForBox: () => false, commitPendingDefects: async () => [] }));
+  React.useImperativeHandle(ref, () => ({ validateDistribution: () => null, hasPendingDefectsForBox: () => false, commitPendingDefects: async () => defectFailures }));
   return React.createElement('DefectsSection', props);
 });
 const listeners = new Map();
@@ -43,7 +45,7 @@ const mockedRequire = (name) => {
   if (name.endsWith('/dateTimeUtils')) return dateUtils;
   if (name.endsWith('/guardHistoryTraversal')) return historyGuard;
   if (name.endsWith('/clientScope')) return { CLIENT_SCOPE_CHANGE_EVENT: 'argos:before-client-change' };
-  if (name.includes('/actions/detalles-inspeccion.actions')) return { fetchInspectorsForSelect: async () => [], createInspectionDetail: async (data) => { submitted = data; return successfulSave ? { success: true, id: 9, serial_numbers: [] } : { success: false, error: 'Prueba' }; } };
+  if (name.includes('/actions/detalles-inspeccion.actions')) return { fetchInspectorsForSelect: async () => [], createInspectionDetail: async (data) => { submitted = data; createCount++; return successfulSave ? { success: true, id: 9, serial_numbers: [] } : { success: false, error: 'Prueba' }; } };
   if (name === './DefectsSection') return { DefectsSection };
   if (name === './PendingBoxes') return { PendingBoxes };
   if (name === './SerialNumbersInput') return { SerialNumbersInput: () => null };
@@ -129,4 +131,38 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   assert.equal(accept.defaultPrevented, false);
   assert.equal(accept.detail.discardPending, true);
   await act(async () => root.unmount());
+});
+
+
+test('partial save identifies the existing detail and never creates it again', async () => {
+  successfulSave = true;
+  defectFailures = ['Golpe — caja 1, cantidad 2'];
+  createCount = 0;
+  let root;
+  const report = { id: 1, work_instruction_id: 1, inspection_mode: 'full_time' };
+  await act(async () => { root = create(React.createElement(compiled.exports.default, { initialMode: 'create', reportId: 1, inspectors: [], reports: [report] })); await new Promise(resolve => setImmediate(resolve)); });
+  await act(async () => root.root.findByType('PendingBoxes').props.onChange([{ client_id: 'a', serial_number: 'A', lot_number: '', inspected_pieces: 3, rejected_pieces: 2, accepted_pieces: 1, reworked_pieces: 0 }]));
+  const inputs = root.root.findAllByType('Input');
+  await act(async () => {
+    inputs.find(input => input.props.type === 'number').props.onChange({ target: { value: '1' } });
+    inputs.filter(input => input.props.type === 'date').forEach(input => input.props.onChange({ target: { value: '2026-12-01' } }));
+    const times = inputs.filter(input => input.props.type === 'time');
+    times[0].props.onChange({ target: { value: '22:00' } });
+    times[1].props.onChange({ target: { value: '06:00' } });
+  });
+  assert.match(JSON.stringify(root.toJSON()), /termina al día siguiente/);
+  assert.match(JSON.stringify(root.toJSON()), /8 horas trabajadas/);
+  const save = root.root.findAllByType('Button').find(button => React.Children.toArray(button.props.children).includes('Guardar detalle'));
+  await act(async () => { save.props.onClick(); await new Promise(resolve => setImmediate(resolve)); });
+  assert.equal(createCount, 1);
+  assert.match(JSON.stringify(root.toJSON()), /Guardado parcial/);
+  assert.match(JSON.stringify(root.toJSON()), /Golpe — caja 1, cantidad 2/);
+  assert.match(JSON.stringify(root.toJSON()), /comprueba qué defectos/);
+  assert.equal(root.root.findAllByType('Button').some(button => React.Children.toArray(button.props.children).includes('Guardar detalle')), false);
+  await act(async () => root.root.findByType('Button').props.onClick());
+  assert.equal(destination, '/detalles-inspeccion/9');
+  assert.equal(createCount, 1);
+  await act(async () => root.unmount());
+  defectFailures = [];
+  successfulSave = false;
 });

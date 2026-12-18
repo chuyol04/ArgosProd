@@ -158,6 +158,8 @@ UI/UX-7.3.1: implementación cerrada en la rama de trabajo. El aviso al navegar 
 
 UI/UX-7.3.2 en rama de trabajo: captura en línea de defectos para cajas pendientes, búsqueda sin acentos, evidencia opcional y estados separados de catálogo vacío y fallo con reintento. Los defectos de capturas existentes conservan su edición y guardado individuales. Pendientes la revisión de la entrega y la validación integral autenticada de 7.3.4.
 
+UI/UX-7.3.3 en rama de trabajo para revisión: resumen de jornada y modalidad, avisos de guardado diferenciado y recuperación manual ante guardado parcial. Las operaciones de defectos con resultado incierto deben comprobarse en el detalle antes de repetirlas. La validación visual, autenticada y física sigue pendiente en 7.3.4; el riesgo de navegación no cancelable sigue abierto antes de liberar.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado

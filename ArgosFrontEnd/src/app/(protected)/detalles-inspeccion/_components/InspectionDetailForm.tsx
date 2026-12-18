@@ -181,6 +181,11 @@ export default function InspectionDetailForm({
   const [isPending, startTransition] = useTransition();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<string | null>(null);
+  const [distributionError, setDistributionError] = useState<string | null>(null);
+  const [partialSave, setPartialSave] = useState<{ id: number; failures: string[] } | null>(null);
+  const defectsCardRef = useRef<HTMLDivElement>(null);
+  const createdDetailId = useRef<number | null>(null);
+  const [completedDetailId, setCompletedDetailId] = useState<number | null>(null);
   const defectsSectionRef = useRef<DefectsSectionHandle>(null);
   const allowDiscardNavigation = useRef(false);
   const [boxDraftDirty, setBoxDraftDirty] = useState(false);
@@ -399,7 +404,9 @@ export default function InspectionDetailForm({
     (rejectedPieces > 0 || defectsTotalQuantity > 0) && defectsTotalQuantity !== rejectedPieces;
 
   const handleSave = () => {
+    if (partialSave || createdDetailId.current !== null) return;
     setError(null);
+    setDistributionError(null);
 
     if (isCreate && boxDraftDirty) {
       setError("Agrega o actualiza la caja activa antes de guardar el detalle.");
@@ -423,7 +430,9 @@ export default function InspectionDetailForm({
 
     const defectDistributionError = defectsSectionRef.current?.validateDistribution();
     if (defectDistributionError) {
-      setError(defectDistributionError);
+      setDistributionError(defectDistributionError);
+      defectsCardRef.current?.scrollIntoView({ block: "center" });
+      defectsCardRef.current?.focus();
       return;
     }
 
@@ -445,17 +454,20 @@ export default function InspectionDetailForm({
         }
         const result = await createInspectionDetail(payload);
         if (result.success && result.id) {
-          const failedDefects = await defectsSectionRef.current?.commitPendingDefects(
-            result.id,
-            result.serial_numbers ?? []
-          );
-          if (failedDefects && failedDefects.length > 0) {
-            alert(
-              `El detalle se creó, pero no se pudieron guardar estos defectos: ${failedDefects.join(", ")}. Puedes agregarlos de nuevo desde la pantalla del detalle.`
-            );
-            router.push(`/detalles-inspeccion/${result.id}`);
+          createdDetailId.current = result.id;
+          let failedDefects: string[];
+          try {
+            failedDefects = defectsSectionRef.current
+              ? await defectsSectionRef.current.commitPendingDefects(result.id, result.serial_numbers ?? [])
+              : ["No se pudo comprobar el registro de defectos."];
+          } catch {
+            failedDefects = ["No se pudo comprobar el resultado de los defectos."];
+          }
+          if (failedDefects.length > 0) {
+            setPartialSave({ id: result.id, failures: failedDefects });
             return;
           }
+          setCompletedDetailId(result.id);
           router.push("/home");
         } else {
           setError(result.error || "Error al crear detalle");
@@ -515,6 +527,22 @@ export default function InspectionDetailForm({
     setTouched({});
     setSubmitAttempted(false);
   };
+
+  if (completedDetailId !== null) {
+    return <div className="mx-auto max-w-2xl space-y-4 rounded-lg border p-5" role="status"><h1 className="text-xl font-bold">Detalle #{completedDetailId} guardado</h1><p>El detalle, las cajas y los defectos preparados se registraron.</p><Button className="min-h-11" onClick={() => router.push(`/detalles-inspeccion/${completedDetailId}`)}>Abrir detalle guardado</Button></div>;
+  }
+
+  if (partialSave) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 rounded-lg border border-amber-300 bg-amber-50 p-5 text-amber-950" role="alert">
+        <h1 className="text-xl font-bold">Guardado parcial: detalle #{partialSave.id}</h1>
+        <p>El detalle y sus cajas se guardaron. No se pudo confirmar el registro de estos defectos:</p>
+        <ul className="list-disc pl-5">{partialSave.failures.map((failure, index) => <li key={index}>{failure}</li>)}</ul>
+        <p>Abre el detalle y comprueba qué defectos y evidencias aparecen antes de agregar los faltantes manualmente. Algunos resultados podrían haberse guardado aunque no se recibiera confirmación. La foto pendiente ya no está disponible aquí; vuelve a seleccionarla si falta en el detalle.</p>
+        <Button className="min-h-11" onClick={() => router.push(`/detalles-inspeccion/${partialSave.id}`)}>Abrir detalle guardado</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6">
@@ -671,7 +699,7 @@ export default function InspectionDetailForm({
           <ClipboardCheck className="text-primary mt-0.5 h-5 w-5 shrink-0" />
           <div className="space-y-1">
             <p className="text-sm font-medium">Cómo se guarda esta captura</p>
-            <p className="text-muted-foreground text-sm">{isCreate ? "Agrega las cajas, distribuye las piezas rechazadas entre sus defectos y usa “Guardar detalle” al final. Todo se registrará junto." : "Las cajas y los defectos se guardan con sus propios botones. Usa “Guardar detalle” para conservar inspector, fechas, turno y comentarios."}</p>
+            <p className="text-muted-foreground text-sm">{isCreate ? "Agrega las cajas, distribuye las piezas rechazadas entre sus defectos y usa “Guardar detalle” al final. Primero se guardan el detalle y las cajas; después se registran los defectos y sus evidencias. Si algo falla, revisa el detalle guardado." : "Las cajas y los defectos se guardan con sus propios botones. Usa “Guardar detalle” para conservar inspector, fechas, turno y comentarios."}</p>
           </div>
         </div>
       )}
@@ -905,12 +933,13 @@ export default function InspectionDetailForm({
       </Card>
 
       {/* Defectos y evidencia */}
-      <Card>
+      <Card ref={defectsCardRef} tabIndex={-1}>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold">4. Defectos y evidencia</CardTitle>
           <p className="text-sm text-muted-foreground">Distribuye las piezas rechazadas por caja y agrega una fotografía cuando corresponda.</p>
         </CardHeader>
         <CardContent className="space-y-3">
+          {distributionError && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{distributionError}</p>}
           {defectsMismatch && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -941,6 +970,10 @@ export default function InspectionDetailForm({
           <p className="text-sm text-muted-foreground">Comprueba el resumen y agrega una nota antes de terminar.</p>
         </CardHeader>
         <CardContent className="space-y-5">
+          <div className="rounded-lg border bg-background p-3 text-sm">
+            <p className="font-medium">{isCreate ? "Cajas y defectos pendientes de guardar" : "Cajas y defectos registrados por separado"}</p>
+            <p>Jornada: {formData.inspection_date ? formatDate(formData.inspection_date) : "fecha pendiente"} · {formData.start_time || "inicio pendiente"}–{formData.end_time || "fin pendiente"}{isOvernightShift ? " (termina al día siguiente)" : ""} · {computedHours == null ? "duración pendiente" : `${computedHours} horas trabajadas`}</p>
+          </div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-live="polite">
             <div><p className="text-xs text-muted-foreground">Cajas</p><p className="text-base font-semibold">{serialNumbersCount}</p></div>
             <div><p className="text-xs text-muted-foreground">Inspeccionadas</p><p className="text-base font-semibold">{formData.inspected_pieces ?? 0}</p></div>
@@ -954,7 +987,7 @@ export default function InspectionDetailForm({
               {inspectionMode === "full_time" ? (
                 <div className="grid grid-cols-2 gap-4">
                   <div><p className="text-xs text-muted-foreground">Modalidad</p><p className="text-sm font-medium">Full time</p></div>
-                  <div><p className="text-xs text-muted-foreground">Horas calculadas</p><p className="text-sm font-medium">{(computedHours ?? 0).toFixed(2)} horas</p></div>
+                  <div><p className="text-xs text-muted-foreground">Horas calculadas</p><p className="text-sm font-medium">{computedHours == null ? "Pendiente" : `${computedHours.toFixed(2)} horas`}</p></div>
                 </div>
               ) : inspectionRate == null ? (
                 <p className="text-sm text-muted-foreground">Rate no configurado</p>

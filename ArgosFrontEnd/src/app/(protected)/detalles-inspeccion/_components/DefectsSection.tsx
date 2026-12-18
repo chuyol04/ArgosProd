@@ -541,13 +541,14 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
     async (newDetailId: number, createdSerials: ISerialNumber[]): Promise<string[]> => {
       const failed: string[] = [];
       for (const pending of pendingDefects) {
+        const boxIndex = pendingSerialBoxes.findIndex((box) => pendingBoxKey(box) === pending.boxKey);
+        const description = `${pending.defect_label} — caja ${boxIndex + 1}, cantidad ${pending.quantity}`;
         try {
           // The API returns boxes in submission order; series can be empty or lots repeated.
-          const boxIndex = pendingSerialBoxes.findIndex((box) => pendingBoxKey(box) === pending.boxKey);
           const serialId = createdSerials[boxIndex]?.id;
           const rejectedQuantity = boxDefectQuantity(createdSerials[boxIndex]);
           if (!serialId || rejectedQuantity == null || rejectedQuantity <= 0) {
-            failed.push(`${pending.defect_label} (caja sin rechazadas o no disponible)`);
+            failed.push(`${description} (caja sin rechazadas o no disponible)`);
             continue;
           }
           let evidenceUrl: string | undefined;
@@ -561,9 +562,9 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
             quantity: pending.quantity,
             evidence_url: evidenceUrl,
           });
-          if (!result.success) failed.push(pending.defect_label);
+          if (!result.success) failed.push(description);
         } catch {
-          failed.push(pending.defect_label);
+          failed.push(description);
         }
       }
       return failed;
