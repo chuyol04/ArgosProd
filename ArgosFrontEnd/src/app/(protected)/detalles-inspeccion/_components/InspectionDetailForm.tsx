@@ -183,6 +183,8 @@ export default function InspectionDetailForm({
   const [error, setError] = useState<string | null>(null);
   const [distributionError, setDistributionError] = useState<string | null>(null);
   const [partialSave, setPartialSave] = useState<{ id: number; failures: string[] } | null>(null);
+  const [uncertainCreate, setUncertainCreate] = useState(false);
+  const savingRef = useRef(false);
   const defectsCardRef = useRef<HTMLDivElement>(null);
   const createdDetailId = useRef<number | null>(null);
   const [completedDetailId, setCompletedDetailId] = useState<number | null>(null);
@@ -272,7 +274,7 @@ export default function InspectionDetailForm({
 
   const isReadOnly = mode === "view";
   const isCreate = mode === "create";
-  const hasPendingBoxes = isCreate && (boxDraftDirty || (formData.serial_lots?.length ?? 0) > 0);
+  const hasPendingBoxes = isCreate && completedDetailId === null && !partialSave && (boxDraftDirty || (formData.serial_lots?.length ?? 0) > 0);
 
   useEffect(() => {
     if (isCreate && isInspectorOnly && user?.id) {
@@ -284,6 +286,7 @@ export default function InspectionDetailForm({
     if (!hasPendingBoxes) return;
     const warn = (event: BeforeUnloadEvent) => { if (!allowDiscardNavigation.current) { event.preventDefault(); event.returnValue = ""; } };
     const warnClientChange = (event: Event) => {
+      if (savingRef.current) { event.preventDefault(); return; }
       if (!window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura y cambiar de cliente?")) {
         event.preventDefault();
         return;
@@ -295,6 +298,7 @@ export default function InspectionDetailForm({
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element | null)?.closest("a[href]") as HTMLAnchorElement | null;
       if (!link || link.target === "_blank" || link.download || link.origin !== window.location.origin || link.href === window.location.href) return;
+      if (savingRef.current) { event.preventDefault(); return; }
       if (!window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
@@ -304,7 +308,7 @@ export default function InspectionDetailForm({
     const stopGuardingHistory = guardHistoryTraversal(
       navigation,
       () => !allowDiscardNavigation.current,
-      () => window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?"),
+      () => !savingRef.current && window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?"),
     );
     return () => { stopGuardingHistory(); window.removeEventListener("beforeunload", warn); window.removeEventListener(CLIENT_SCOPE_CHANGE_EVENT, warnClientChange); document.removeEventListener("click", warnLink, true); };
   }, [hasPendingBoxes]);
@@ -313,11 +317,13 @@ export default function InspectionDetailForm({
     field: keyof IInspectionDetailFormData,
     value: string | number | string[] | ISerialLotInput[] | undefined
   ) => {
+    if (savingRef.current) return;
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const [serialBoxes, setSerialBoxes] = useState(detail?.serial_numbers ?? []);
   const handlePendingSerialsChange = useCallback((values: ISerialLotInput[]) => {
+    if (savingRef.current) return;
     setFormData((previous) => ({ ...previous, serial_lots: values, ...sumInspectionBoxes(values) }));
   }, []);
   const handleSerialTotalsChange = useCallback((totals: {
@@ -404,7 +410,7 @@ export default function InspectionDetailForm({
     (rejectedPieces > 0 || defectsTotalQuantity > 0) && defectsTotalQuantity !== rejectedPieces;
 
   const handleSave = () => {
-    if (partialSave || createdDetailId.current !== null) return;
+    if (savingRef.current || uncertainCreate || partialSave || createdDetailId.current !== null) return;
     setError(null);
     setDistributionError(null);
 
@@ -428,6 +434,12 @@ export default function InspectionDetailForm({
       return;
     }
 
+    if (isCreate && defectsSectionRef.current?.hasUnconfirmedDefect()) {
+      setDistributionError("Guarda los cambios del defecto en captura o descártalos antes de guardar el detalle.");
+      defectsCardRef.current?.scrollIntoView({ block: "center" });
+      defectsCardRef.current?.focus();
+      return;
+    }
     const defectDistributionError = defectsSectionRef.current?.validateDistribution();
     if (defectDistributionError) {
       setDistributionError(defectDistributionError);
@@ -446,13 +458,17 @@ export default function InspectionDetailForm({
       end_time: emptyToUndefined(formData.end_time),
     };
 
+    savingRef.current = true;
     startTransition(async () => {
+      try {
       if (isCreate) {
         if (!payload.inspection_report_id) {
           setError("Debe seleccionar un reporte de inspección");
           return;
         }
-        const result = await createInspectionDetail(payload);
+        let result;
+        try { result = await createInspectionDetail(payload); }
+        catch { result = { success: false, uncertain: true }; }
         if (result.success && result.id) {
           createdDetailId.current = result.id;
           let failedDefects: string[];
@@ -469,6 +485,9 @@ export default function InspectionDetailForm({
           }
           setCompletedDetailId(result.id);
           router.push("/home");
+        } else if (result.uncertain) {
+          setUncertainCreate(true);
+          setError("No se pudo confirmar si se creó el detalle. Antes de intentar otra captura, abre el reporte y comprueba sus detalles para evitar duplicados.");
         } else {
           setError(result.error || "Error al crear detalle");
         }
@@ -480,6 +499,9 @@ export default function InspectionDetailForm({
         } else {
           setError(result.error || "Error al actualizar detalle");
         }
+      }
+      } finally {
+        savingRef.current = false;
       }
     });
   };
@@ -545,7 +567,7 @@ export default function InspectionDetailForm({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-6" inert={isPending} aria-busy={isPending}>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
@@ -602,6 +624,7 @@ export default function InspectionDetailForm({
       {error && (
         <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">
           {error}
+          {uncertainCreate && <Button variant="outline" className="ml-2 min-h-11" onClick={() => { if (!hasPendingBoxes || window.confirm("La captura en pantalla se descartará al salir. ¿Comprobar el reporte?")) router.push("/reportes-inspeccion"); }}>Comprobar reporte</Button>}
         </div>
       )}
 
@@ -1020,7 +1043,7 @@ export default function InspectionDetailForm({
           {!isReadOnly && (
             <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={handleCancel} disabled={isPending}>Cancelar</Button>
-              <Button className="min-h-11" onClick={handleSave} disabled={isPending} aria-busy={isPending}><Save className="mr-2 h-4 w-4" />{isPending ? "Guardando..." : "Guardar detalle"}</Button>
+              <Button className="min-h-11" onClick={handleSave} disabled={isPending || uncertainCreate} aria-busy={isPending}><Save className="mr-2 h-4 w-4" />{isPending ? "Guardando..." : "Guardar detalle"}</Button>
             </div>
           )}
         </CardContent>

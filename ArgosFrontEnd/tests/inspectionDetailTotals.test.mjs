@@ -17,8 +17,10 @@ const controls = new Proxy({}, { get: (_, name) => name === '__esModule' ? true 
 const PendingBoxes = (props) => React.createElement('PendingBoxes', props);
 let defectFailures = [];
 let createCount = 0;
+let unconfirmedDefect = false;
+let createOverride;
 const DefectsSection = React.forwardRef((props, ref) => {
-  React.useImperativeHandle(ref, () => ({ validateDistribution: () => null, hasPendingDefectsForBox: () => false, commitPendingDefects: async () => defectFailures }));
+  React.useImperativeHandle(ref, () => ({ validateDistribution: () => null, hasUnconfirmedDefect: () => unconfirmedDefect, hasPendingDefectsForBox: () => false, commitPendingDefects: async () => defectFailures }));
   return React.createElement('DefectsSection', props);
 });
 const listeners = new Map();
@@ -45,7 +47,7 @@ const mockedRequire = (name) => {
   if (name.endsWith('/dateTimeUtils')) return dateUtils;
   if (name.endsWith('/guardHistoryTraversal')) return historyGuard;
   if (name.endsWith('/clientScope')) return { CLIENT_SCOPE_CHANGE_EVENT: 'argos:before-client-change' };
-  if (name.includes('/actions/detalles-inspeccion.actions')) return { fetchInspectorsForSelect: async () => [], createInspectionDetail: async (data) => { submitted = data; createCount++; return successfulSave ? { success: true, id: 9, serial_numbers: [] } : { success: false, error: 'Prueba' }; } };
+  if (name.includes('/actions/detalles-inspeccion.actions')) return { fetchInspectorsForSelect: async () => [], createInspectionDetail: async (data) => { submitted = data; createCount++; return createOverride ? createOverride(data) : successfulSave ? { success: true, id: 9, serial_numbers: [] } : { success: false, error: 'Prueba' }; } };
   if (name === './DefectsSection') return { DefectsSection };
   if (name === './PendingBoxes') return { PendingBoxes };
   if (name === './SerialNumbersInput') return { SerialNumbersInput: () => null };
@@ -115,21 +117,12 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   await act(async () => { save().props.onClick(); await new Promise((resolve) => setImmediate(resolve)); });
   assert.equal(destination, '/home');
   assert.equal(confirmCount, 0);
-  // If the router does not navigate, the still-mounted form remains guarded.
+  // Once saved, no guard claims the boxes are still pending.
   confirmResult = false;
-  assert.equal(back().defaultPrevented, true);
-  assert.equal(confirmCount, 1);
+  assert.equal(back().defaultPrevented, false);
+  assert.equal(confirmCount, 0);
   successfulSave = false;
-  confirmResult = false;
-  const cancel = { defaultPrevented: false, detail: { discardPending: false }, preventDefault() { this.defaultPrevented = true; } };
-  listeners.get('argos:before-client-change')(cancel);
-  assert.equal(cancel.defaultPrevented, true);
-  assert.equal(cancel.detail.discardPending, false);
-  confirmResult = true;
-  const accept = { defaultPrevented: false, detail: { discardPending: false }, preventDefault() { this.defaultPrevented = true; } };
-  listeners.get('argos:before-client-change')(accept);
-  assert.equal(accept.defaultPrevented, false);
-  assert.equal(accept.detail.discardPending, true);
+  assert.equal(listeners.has('argos:before-client-change'), false);
   await act(async () => root.unmount());
 });
 
@@ -165,4 +158,54 @@ test('partial save identifies the existing detail and never creates it again', a
   await act(async () => root.unmount());
   defectFailures = [];
   successfulSave = false;
+});
+
+test('unconfirmed defect blocks save and an in-flight create blocks changes and retries', async () => {
+  let finish;
+  createCount = 0;
+  createOverride = () => new Promise(resolve => { finish = resolve; });
+  let root;
+  await act(async () => { root = create(React.createElement(compiled.exports.default, { initialMode: 'create', reportId: 1, inspectors: [], reports: [{ id: 1, work_instruction_id: 1 }] })); await new Promise(resolve => setImmediate(resolve)); });
+  const boxes = [{ client_id: 'a', serial_number: 'A', lot_number: '', inspected_pieces: 3, rejected_pieces: 2, accepted_pieces: 1, reworked_pieces: 0 }];
+  await act(async () => root.root.findByType('PendingBoxes').props.onChange(boxes));
+  const inputs = root.root.findAllByType('Input');
+  await act(async () => {
+    inputs.find(input => input.props.type === 'number').props.onChange({ target: { value: '1' } });
+    inputs.filter(input => input.props.type === 'date').forEach(input => input.props.onChange({ target: { value: '2026-12-01' } }));
+    const times = inputs.filter(input => input.props.type === 'time');
+    times[0].props.onChange({ target: { value: '08:00' } });
+    times[1].props.onChange({ target: { value: '16:00' } });
+  });
+  const save = () => root.root.findAllByType('Button').find(button => React.Children.toArray(button.props.children).includes('Guardar detalle'));
+  unconfirmedDefect = true;
+  await act(async () => save().props.onClick());
+  assert.equal(createCount, 0);
+  assert.match(JSON.stringify(root.toJSON()), /Guarda los cambios del defecto/);
+  unconfirmedDefect = false;
+  const saveClick = save().props.onClick;
+  await act(async () => { saveClick(); await Promise.resolve(); });
+  assert.equal(createCount, 1);
+  assert.equal(root.root.findAll(node => node.props.inert === true).length > 0, true);
+  await act(async () => {
+    root.root.findByType('PendingBoxes').props.onChange([]);
+    saveClick();
+  });
+  assert.equal(createCount, 1);
+  assert.equal(submitted.serial_lots.length, 1);
+  assert.equal(root.root.findByType('PendingBoxes').props.boxes.length, 1);
+  const clientEvent = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, detail: {} };
+  listeners.get('argos:before-client-change')(clientEvent);
+  assert.equal(clientEvent.defaultPrevented, true);
+  await act(async () => { finish({ success: false, uncertain: true }); await new Promise(resolve => setImmediate(resolve)); });
+  assert.match(JSON.stringify(root.toJSON()), /No se pudo confirmar si se creó el detalle/);
+  assert.equal(save().props.disabled, true);
+  destination = undefined;
+  confirmResult = false;
+  await act(async () => root.root.findAllByType('Button').find(button => button.props.children === 'Comprobar reporte').props.onClick());
+  assert.equal(destination, undefined);
+  confirmResult = true;
+  await act(async () => root.root.findAllByType('Button').find(button => button.props.children === 'Comprobar reporte').props.onClick());
+  assert.equal(destination, '/reportes-inspeccion');
+  await act(async () => root.unmount());
+  createOverride = undefined;
 });

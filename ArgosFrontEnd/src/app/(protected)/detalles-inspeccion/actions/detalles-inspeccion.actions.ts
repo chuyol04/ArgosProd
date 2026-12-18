@@ -54,7 +54,8 @@ export async function getInspectionDetailById(
 
 export async function createInspectionDetail(
   data: IInspectionDetailFormData
-): Promise<{ success: boolean; id?: number; serial_numbers?: ISerialNumber[]; error?: string }> {
+): Promise<{ success: boolean; id?: number; serial_numbers?: ISerialNumber[]; error?: string; uncertain?: boolean }> {
+  let requestStarted = false;
   try {
     if (!EXPRESS_BASE_URL) {
       throw new Error("EXPRESS_BASE_URL is not defined");
@@ -67,6 +68,7 @@ export async function createInspectionDetail(
       throw new Error("No session cookie");
     }
 
+    requestStarted = true;
     const res = await fetch(`${EXPRESS_BASE_URL}/inspection-details/create`, {
       method: "POST",
       headers: {
@@ -79,16 +81,22 @@ export async function createInspectionDetail(
     const json = await res.json();
 
     if (!res.ok || !json.success) {
-      throw new Error(json.motive || "Failed to create inspection detail");
+      return { success: false, error: json.motive || "No se pudo crear el detalle", uncertain: res.status >= 500 || res.ok };
     }
 
-    revalidatePath("/detalles-inspeccion");
-    revalidatePath("/reportes-inspeccion");
+    if (!json.id) return { success: false, uncertain: true, error: "No se recibió el identificador del detalle." };
+    try {
+      revalidatePath("/detalles-inspeccion");
+      revalidatePath("/reportes-inspeccion");
+    } catch (err) {
+      console.error("Inspection detail cache revalidation error:", err);
+    }
     return { success: true, id: json.id, serial_numbers: json.serial_numbers };
   } catch (err) {
     console.error("Create inspection detail error:", err);
     return {
       success: false,
+      uncertain: requestStarted,
       error: err instanceof Error ? err.message : "Unknown error",
     };
   }

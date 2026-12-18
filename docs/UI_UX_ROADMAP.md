@@ -160,6 +160,8 @@ UI/UX-7.3.2 en rama de trabajo: captura en línea de defectos para cajas pendien
 
 UI/UX-7.3.3 en rama de trabajo para revisión: resumen de jornada y modalidad, avisos de guardado diferenciado y recuperación manual ante guardado parcial. Las operaciones de defectos con resultado incierto deben comprobarse en el detalle antes de repetirlas. La validación visual, autenticada y física sigue pendiente en 7.3.4; el riesgo de navegación no cancelable sigue abierto antes de liberar.
 
+UI/UX-7.3.4 en curso: corregidos el descarte de un defecto en edición, la interacción durante el envío y el tratamiento de creación con resultado incierto. La matriz autenticada 390/768/1024/1440, roles, cámara y guardado real sigue pendiente por falta de entorno y cuentas de prueba; no se considera validada. La pérdida de borrador en navegación no cancelable requiere solución o aceptación explícita antes de integrar y liberar.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado

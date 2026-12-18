@@ -87,6 +87,7 @@ interface IPendingDefect {
 
 export interface DefectsSectionHandle {
   validateDistribution: () => string | null;
+  hasUnconfirmedDefect: () => boolean;
   hasPendingDefectsForBox: (boxKey: string) => boolean;
   /** Uploads evidence and creates an incident for every pending defect,
    * relating them to the just-created inspection detail. Returns the labels
@@ -96,7 +97,7 @@ export interface DefectsSectionHandle {
 }
 
 export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionProps>(
-  function DefectsSection({ inspectionDetailId, workInstructionId, disabled = false, onTotalQuantityChange, serialBoxes = [], pendingSerialBoxes = [], activeBoxKey = null }, ref) {
+  function DefectsSection({ inspectionDetailId, workInstructionId, rejectedPieces, disabled = false, onTotalQuantityChange, serialBoxes = [], pendingSerialBoxes = [], activeBoxKey = null }, ref) {
   const isPendingMode = inspectionDetailId == null;
   const { user } = useUser();
   const canManageInstructions = user?.roles?.some((role) => role === "Admin" || role === "Manager") ?? false;
@@ -145,6 +146,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   const [editingSavedId, setEditingSavedId] = useState<number | null>(null);
   const [editingPendingId, setEditingPendingId] = useState<string | null>(null);
   const isEditing = editingSavedId != null || editingPendingId != null;
+  const hasUnconfirmedDefect = isPendingMode && (isEditing || !!selectedDefectId || !!quantity || !!evidenceFile);
 
   const refreshCatalog = useCallback(async () => {
     const request = ++catalogRequest.current;
@@ -574,8 +576,8 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   useImperativeHandle(
     ref,
-    () => ({ commitPendingDefects, validateDistribution, hasPendingDefectsForBox: (boxKey) => pendingDefects.some((defect) => defect.boxKey === boxKey) }),
-    [commitPendingDefects, validateDistribution, pendingDefects]
+    () => ({ commitPendingDefects, validateDistribution, hasUnconfirmedDefect: () => hasUnconfirmedDefect, hasPendingDefectsForBox: (boxKey) => pendingDefects.some((defect) => defect.boxKey === boxKey) || (hasUnconfirmedDefect && selectedBox === boxKey) }),
+    [commitPendingDefects, validateDistribution, pendingDefects, hasUnconfirmedDefect, selectedBox]
   );
 
   if (isLoading) {
@@ -587,6 +589,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   }
 
   const entryCount = isPendingMode ? pendingDefects.length : incidents.length;
+  const totalRejected = rejectedPieces ?? pendingSerialBoxes.reduce((sum, box) => sum + (boxDefectQuantity(box) ?? 0), 0);
   const distributionWarning = !disabled ? validateDistribution() : null;
   const defectEditor = (
     <>
@@ -939,7 +942,8 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
       )}
 
       {/* Pending defects are captured inline; saved incidents retain their modal. */}
-      {isPendingMode && !disabled && pendingSerialBoxes.length > 0 && defects.length > 0 && <section className="rounded-lg border p-4" aria-label="Captura de defecto"><h3 className="font-semibold">{isEditing ? "Editar defecto" : "Agregar defecto"}</h3>{defectEditor}</section>}
+      {isPendingMode && !disabled && pendingSerialBoxes.length > 0 && totalRejected === 0 && !hasUnconfirmedDefect && entryCount === 0 && <p className="text-sm font-medium">Sin rechazos</p>}
+      {isPendingMode && !disabled && pendingSerialBoxes.length > 0 && (totalRejected > 0 || hasUnconfirmedDefect || entryCount > 0) && defects.length > 0 && <section className="rounded-lg border p-4" aria-label="Captura de defecto"><h3 className="font-semibold">{isEditing ? "Editar defecto" : "Agregar defecto"}</h3>{defectEditor}</section>}
       {!isPendingMode && <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[425px] max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
