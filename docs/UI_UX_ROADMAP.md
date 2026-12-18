@@ -154,6 +154,8 @@ Avance UI/UX-7.3 en rama de trabajo: identidad automática del Inspector aplicad
 
 UI/UX-7.3.1 para revisión: una caja activa en creación, lista de cajas pendientes y totales adaptable, controles de cantidad y confirmaciones antes de descartar o eliminar. Una caja con defectos pendientes no se elimina hasta resolverlos. Los registros existentes conservan sus guardados individuales. Defectos en línea y revisión final corresponden a 7.3.2 y 7.3.3; la validación visual autenticada sigue pendiente.
 
+UI/UX-7.3.1: implementación cerrada en la rama de trabajo. El aviso al navegar hacia atrás depende de las capacidades del navegador; en recorridos no cancelables puede perderse la captura y no existe recuperación en memoria entre páginas. La validación autenticada y física, incluida esta limitación, queda pendiente en 7.3.4 antes de liberar.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado

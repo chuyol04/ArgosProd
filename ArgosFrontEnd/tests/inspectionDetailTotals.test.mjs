@@ -71,6 +71,12 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   assert.equal(back().defaultPrevented, true);
   confirmResult = true;
   assert.equal(back().defaultPrevented, false);
+  const goBack = root.root.findAllByType('Button').find((button) => button.props['aria-label'] === 'Volver a reportes');
+  await act(async () => goBack.props.onClick());
+  assert.equal(destination, '/reportes-inspeccion');
+  // A no-op or failed router transition must not leave a permanent bypass.
+  confirmResult = false;
+  assert.equal(back().defaultPrevented, true);
   assert.equal(root.root.findByType('DefectsSection').props.rejectedPieces, 5);
   assert.equal(metric(root, 'Piezas inspeccionadas'), '120');
   assert.equal(metric(root, 'Horas estimadas'), '2.00 horas');
@@ -107,8 +113,10 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   await act(async () => { save().props.onClick(); await new Promise((resolve) => setImmediate(resolve)); });
   assert.equal(destination, '/home');
   assert.equal(confirmCount, 0);
-  assert.equal(back().defaultPrevented, false);
-  assert.equal(confirmCount, 0);
+  // If the router does not navigate, the still-mounted form remains guarded.
+  confirmResult = false;
+  assert.equal(back().defaultPrevented, true);
+  assert.equal(confirmCount, 1);
   successfulSave = false;
   confirmResult = false;
   const cancel = { defaultPrevented: false, detail: { discardPending: false }, preventDefault() { this.defaultPrevented = true; } };

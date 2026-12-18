@@ -448,7 +448,6 @@ export default function InspectionDetailForm({
             result.id,
             result.serial_numbers ?? []
           );
-          allowDiscardNavigation.current = true;
           if (failedDefects && failedDefects.length > 0) {
             alert(
               `El detalle se creó, pero no se pudieron guardar estos defectos: ${failedDefects.join(", ")}. Puedes agregarlos de nuevo desde la pantalla del detalle.`
@@ -489,8 +488,7 @@ export default function InspectionDetailForm({
   const handleCancel = () => {
     if (hasPendingBoxes && !window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) return;
     if (isCreate) {
-      allowDiscardNavigation.current = true;
-      router.back();
+      router.push("/reportes-inspeccion");
     } else {
       setMode("view");
       setFormData({
@@ -522,7 +520,7 @@ export default function InspectionDetailForm({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" onClick={() => { if (!hasPendingBoxes || window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) { allowDiscardNavigation.current = true; router.back(); } }} aria-label="Volver a reportes">
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0" onClick={() => { if (!hasPendingBoxes || window.confirm("Hay cajas pendientes de guardar. ¿Descartar la captura?")) router.push("/reportes-inspeccion"); }} aria-label="Volver a reportes">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="min-w-0 space-y-1">
