@@ -27,7 +27,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  fetchDefects,
+  fetchDefectsResult,
   fetchIncidentsByDetail,
   createIncident,
   updateIncident,
@@ -55,6 +55,8 @@ import {
   X,
 } from "lucide-react";
 
+const normalizeSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("es-MX");
+
 interface DefectsSectionProps {
   inspectionDetailId: number | null;
   workInstructionId?: number;
@@ -67,6 +69,7 @@ interface DefectsSectionProps {
   onTotalQuantityChange?: (total: number) => void;
   serialBoxes?: ISerialNumber[];
   pendingSerialBoxes?: ISerialLotInput[];
+  activeBoxKey?: string | null;
 }
 
 // A defect captured before the inspection detail itself has been saved.
@@ -93,12 +96,15 @@ export interface DefectsSectionHandle {
 }
 
 export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionProps>(
-  function DefectsSection({ inspectionDetailId, workInstructionId, disabled = false, onTotalQuantityChange, serialBoxes = [], pendingSerialBoxes = [] }, ref) {
+  function DefectsSection({ inspectionDetailId, workInstructionId, disabled = false, onTotalQuantityChange, serialBoxes = [], pendingSerialBoxes = [], activeBoxKey = null }, ref) {
   const isPendingMode = inspectionDetailId == null;
   const { user } = useUser();
   const canManageInstructions = user?.roles?.some((role) => role === "Admin" || role === "Manager") ?? false;
 
   const [defects, setDefects] = useState<IDefect[]>([]);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const catalogRequest = useRef(0);
   const [incidents, setIncidents] = useState<IIncident[]>([]);
   const [pendingDefects, setPendingDefects] = useState<IPendingDefect[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -120,24 +126,57 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   const [removingEvidenceId, setRemovingEvidenceId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef(new Set<string>());
+  const createPreview = (file: File) => {
+    const url = URL.createObjectURL(file);
+    objectUrls.current.add(url);
+    return url;
+  };
+  const releasePreview = (url: string) => {
+    URL.revokeObjectURL(url);
+    objectUrls.current.delete(url);
+  };
+  useEffect(() => {
+    const urls = objectUrls.current;
+    return () => { urls.forEach((url) => URL.revokeObjectURL(url)); urls.clear(); };
+  }, []);
 
   // Which existing entry (if any) the modal is currently editing.
   const [editingSavedId, setEditingSavedId] = useState<number | null>(null);
   const [editingPendingId, setEditingPendingId] = useState<string | null>(null);
   const isEditing = editingSavedId != null || editingPendingId != null;
 
-  // Load defects catalog and, when the detail already exists, its incidents.
+  const refreshCatalog = useCallback(async () => {
+    const request = ++catalogRequest.current;
+    setCatalogLoading(true);
+    setCatalogError(null);
+    try {
+      const result = await fetchDefectsResult(workInstructionId);
+      if (request !== catalogRequest.current) return;
+      if (result.error) setCatalogError(result.error);
+      else setDefects(result.data);
+    } catch {
+      if (request === catalogRequest.current) setCatalogError("No se pudieron cargar los defectos. Inténtalo de nuevo.");
+    } finally {
+      if (request === catalogRequest.current) setCatalogLoading(false);
+    }
+  }, [workInstructionId]);
+
+  useEffect(() => {
+    setDefects([]);
+    void refreshCatalog();
+    const requests = catalogRequest;
+    return () => { requests.current++; };
+  }, [refreshCatalog]);
+
+  // Load saved incidents independently of the defects catalog.
   useEffect(() => {
     const loadData = async () => {
+      if (!inspectionDetailId) return;
       setIsLoading(true);
       try {
-        const defectsData = await fetchDefects(workInstructionId);
-        setDefects(defectsData);
-
-        if (inspectionDetailId) {
-          const incidentsData = await fetchIncidentsByDetail(inspectionDetailId);
-          setIncidents(incidentsData);
-        }
+        const incidentsData = await fetchIncidentsByDetail(inspectionDetailId);
+        setIncidents(incidentsData);
       } catch (error) {
         console.error("Error loading data:", error);
       } finally {
@@ -146,7 +185,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
     };
 
     loadData();
-  }, [inspectionDetailId, workInstructionId]);
+  }, [inspectionDetailId]);
 
   // Keep the parent form informed of the total defect quantity for this box,
   // whether it comes from saved incidents or still-pending defects.
@@ -174,6 +213,12 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
     resetModal();
   }, [isPendingMode, workInstructionId, resetModal]);
 
+  useEffect(() => {
+    if (isPendingMode && !isEditing && !selectedDefectId && !quantity && !evidenceFile) {
+      setSelectedBox(activeBoxKey ?? "");
+    }
+  }, [activeBoxKey, isPendingMode, isEditing, selectedDefectId, quantity, evidenceFile]);
+
   const handleOpenAddModal = () => {
     if (defects.length === 0) {
       alert("La instrucción de trabajo no tiene defectos asociados");
@@ -196,6 +241,8 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
   };
 
   const handleOpenEditPending = (pending: IPendingDefect) => {
+    if ((selectedDefectId || quantity || evidenceFile) && !window.confirm("Hay un defecto en captura. ¿Descartar esos cambios y editar el defecto seleccionado?")) return;
+    if (evidencePreview) releasePreview(evidencePreview);
     setSelectedDefectId(String(pending.defect_id));
     setSelectedBox(pending.boxKey);
     setQuantity(String(pending.quantity));
@@ -204,7 +251,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
     // file while editing never revokes the URL the list thumbnail relies on.
     setEvidencePreview(
       pending.evidenceFile && getFileCategory(pending.evidenceFile) === "image"
-        ? URL.createObjectURL(pending.evidenceFile)
+        ? createPreview(pending.evidenceFile)
         : null
     );
     setUploadProgress(0);
@@ -229,9 +276,10 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
       return;
     }
 
+    if (evidencePreview) releasePreview(evidencePreview);
     setEvidenceFile(file);
     if (getFileCategory(file) === "image") {
-      setEvidencePreview(URL.createObjectURL(file));
+      setEvidencePreview(createPreview(file));
     } else {
       setEvidencePreview(null);
     }
@@ -239,7 +287,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   const handleRemoveFile = () => {
     if (evidencePreview) {
-      URL.revokeObjectURL(evidencePreview);
+      releasePreview(evidencePreview);
     }
     setEvidenceFile(null);
     setEvidencePreview(null);
@@ -328,6 +376,8 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
       // Editing a defect that hasn't been saved yet (create-mode).
       if (editingPendingId != null) {
+        const previous = pendingDefects.find((p) => p.tempId === editingPendingId);
+        if (previous?.evidencePreview && previous.evidencePreview !== evidencePreview) releasePreview(previous.evidencePreview);
         setPendingDefects((prev) =>
           prev.map((p) =>
             p.tempId === editingPendingId
@@ -429,7 +479,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
     if (!confirm("¿Estás seguro de eliminar este defecto?")) return;
     setPendingDefects((prev) => {
       const target = prev.find((p) => p.tempId === tempId);
-      if (target?.evidencePreview) URL.revokeObjectURL(target.evidencePreview);
+      if (target?.evidencePreview) releasePreview(target.evidencePreview);
       return prev.filter((p) => p.tempId !== tempId);
     });
   };
@@ -537,6 +587,184 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
 
   const entryCount = isPendingMode ? pendingDefects.length : incidents.length;
   const distributionWarning = !disabled ? validateDistribution() : null;
+  const defectEditor = (
+    <>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="defect-box">Caja / serie o lote *</Label>
+              <Select
+                value={selectedBox}
+                onValueChange={(value) => {
+                  setSelectedBox(value);
+                }}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger id="defect-box" className="min-h-11"><SelectValue placeholder="Selecciona una caja..." /></SelectTrigger>
+                <SelectContent>
+                  {(isPendingMode ? pendingSerialBoxes : serialBoxes).map((box, index) => (
+                    <SelectItem key={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : (box as ISerialNumber).id} value={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : String((box as ISerialNumber).id)}>
+                      Caja {index + 1} · Serie {box.serial_number || "-"} · Lote {box.lot_number || "-"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="defect-search">Buscar defecto</Label>
+              <Input id="defect-search" value={defectSearch} onChange={(event) => setDefectSearch(event.target.value)} placeholder="Escribe el nombre del defecto" className="min-h-11" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="defect-catalog">Defecto de la instrucción de trabajo *</Label>
+              {isPendingMode ? <div role="group" aria-label="Defectos de la instrucción" className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-1">
+                {defects.filter((defect) => normalizeSearch(defect.name).includes(normalizeSearch(defectSearch))).map((defect) => <button key={defect.id} type="button" aria-pressed={selectedDefectId === String(defect.id)} className="min-h-11 w-full rounded px-3 text-left text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setSelectedDefectId(String(defect.id))}>{defect.name}</button>)}
+              </div> : <Select
+                value={selectedDefectId}
+                onValueChange={setSelectedDefectId}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger id="defect-catalog" className="min-h-11">
+                  <SelectValue placeholder="Selecciona un defecto asociado..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {defects.filter((defect) => String(defect.id) === selectedDefectId || normalizeSearch(defect.name).includes(normalizeSearch(defectSearch))).map((defect) => (
+                    <SelectItem key={defect.id} value={String(defect.id)}>
+                      {defect.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>}
+              {defectSearch && !defects.some((defect) => normalizeSearch(defect.name).includes(normalizeSearch(defectSearch))) && <p className="text-sm text-muted-foreground">No se encontró el defecto. Pide a Admin o Manager que lo agregue a la instrucción.</p>}
+              {canManageInstructions && <a href="/instrucciones-trabajo" target="_blank" rel="noreferrer" className="block text-sm font-medium text-primary underline">Agregar defecto en instrucciones (abre otra pestaña)</a>}
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => void refreshCatalog()} disabled={catalogLoading}>Actualizar defectos</Button>
+            </div>
+
+            {/* Quantity */}
+            <div className="space-y-2">
+              <Label htmlFor="quantity">Cantidad *</Label>
+              <Input
+                className="min-h-11"
+                id="quantity"
+                type="number"
+                min="1"
+                max={availableQuantity || undefined}
+                step="1"
+                placeholder="Ej: 10"
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+                aria-describedby="defect-quantity-help"
+                disabled={isSubmitting || !selectedBox}
+              />
+              <p id="defect-quantity-help" className="text-xs text-muted-foreground">
+                {selectedBox && (selectedBoxRejectedQuantity == null || selectedBoxRejectedQuantity === 0)
+                  ? "Esta caja no tiene piezas rechazadas registradas."
+                  : selectedBox
+                    ? `${availableQuantity} de ${selectedBoxRejectedQuantity} rechazadas disponibles por asignar.`
+                    : "Selecciona una caja para capturar la cantidad."}
+              </p>
+            </div>
+
+            {/* Evidence Upload */}
+            <div className="space-y-2">
+              <Label>Evidencia (Foto)</Label>
+              {evidenceFile && (
+                <div className="relative border rounded-lg p-2">
+                  <div className="flex items-center gap-2">
+                    {evidencePreview ? (
+                      <img
+                        src={evidencePreview}
+                        alt="Preview"
+                        className="h-16 w-16 object-cover rounded"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 rounded bg-muted flex items-center justify-center">
+                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{evidenceFile.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {(evidenceFile.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-11 min-w-11"
+                      onClick={handleRemoveFile}
+                      disabled={isSubmitting}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  {isSubmitting && uploadProgress > 0 && uploadProgress < 100 && (
+                    <Progress value={uploadProgress} className="h-1 mt-2" />
+                  )}
+                </div>
+              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => cameraInputRef.current?.click()} disabled={isSubmitting}>
+                  <Camera className="h-4 w-4 mr-2" />Tomar foto
+                </Button>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
+                  <Upload className="h-4 w-4 mr-2" />Seleccionar imagen
+                </Button>
+              </div>
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleFileSelect}
+                className="hidden"
+                disabled={isSubmitting}
+              />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="hidden"
+                disabled={isSubmitting}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => { if (evidencePreview) releasePreview(evidencePreview); setIsModalOpen(false); resetModal(); }}
+              disabled={isSubmitting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={handleSubmit}
+              disabled={
+                isSubmitting ||
+                !selectedDefectId ||
+                !selectedBox ||
+                !Number.isInteger(Number(quantity)) ||
+                Number(quantity) <= 0 ||
+                Number(quantity) > availableQuantity
+              }
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Guardando...
+                </>
+              ) : (
+                isEditing ? "Guardar cambios" : "Agregar defecto"
+              )}
+            </Button>
+          </DialogFooter>
+    </>
+  );
   return (
     <div className="space-y-3">
       {/* Header */}
@@ -545,7 +773,7 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
           <AlertTriangle className="h-4 w-4 text-amber-500" />
           Defectos Encontrados ({entryCount})
         </Label>
-        <Button
+        {!isPendingMode && <Button
           type="button"
           variant="outline"
           size="sm"
@@ -555,17 +783,20 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
         >
           <Plus className="h-4 w-4 mr-1" />
           Agregar defecto
-        </Button>
+        </Button>}
       </div>
 
       {!disabled && <p className="text-xs text-muted-foreground">{isPendingMode ? "Los defectos se registrarán cuando guardes el detalle." : "Cada defecto se guarda desde su ventana de captura."}</p>}
+      {isPendingMode && !disabled && pendingSerialBoxes.length === 0 && <p className="text-sm text-muted-foreground">Agrega una caja para registrar sus defectos.</p>}
       {distributionWarning && <p role="status" className="text-sm text-amber-900">{distributionWarning} Revisa los defectos de esa caja.</p>}
 
-      {!isLoading && defects.length === 0 && (
+      {catalogLoading && <p role="status" className="text-sm text-muted-foreground">Cargando defectos...</p>}
+      {catalogError && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{catalogError}</p><Button type="button" variant="outline" className="min-h-11" onClick={() => void refreshCatalog()} disabled={catalogLoading}>Reintentar</Button></div>}
+      {!catalogLoading && !catalogError && defects.length === 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium text-amber-900">Pide a Admin o Manager que agregue un defecto a la instrucción.</p>
           {canManageInstructions && <a href="/instrucciones-trabajo" target="_blank" rel="noreferrer" className="block text-sm font-medium text-primary underline">Abrir instrucciones en otra pestaña</a>}
-          <Button type="button" variant="outline" className="min-h-11" onClick={async () => setDefects(await fetchDefects(workInstructionId))}>Actualizar defectos</Button>
+          <Button type="button" variant="outline" className="min-h-11" onClick={() => void refreshCatalog()}>Actualizar defectos</Button>
         </div>
       )}
 
@@ -706,188 +937,17 @@ export const DefectsSection = forwardRef<DefectsSectionHandle, DefectsSectionPro
         </div>
       )}
 
-      {/* Add/Edit Defect Modal */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      {/* Pending defects are captured inline; saved incidents retain their modal. */}
+      {isPendingMode && !disabled && pendingSerialBoxes.length > 0 && defects.length > 0 && <section className="rounded-lg border p-4" aria-label="Captura de defecto"><h3 className="font-semibold">{isEditing ? "Editar defecto" : "Agregar defecto"}</h3>{defectEditor}</section>}
+      {!isPendingMode && <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="sm:max-w-[425px] max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{isEditing ? "Editar Defecto" : "Agregar Defecto"}</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="defect-box">Caja / serie o lote *</Label>
-              <Select
-                value={selectedBox}
-                onValueChange={(value) => {
-                  setSelectedBox(value);
-                  setQuantity("");
-                }}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="defect-box" className="min-h-11"><SelectValue placeholder="Selecciona una caja..." /></SelectTrigger>
-                <SelectContent>
-                  {(isPendingMode ? pendingSerialBoxes : serialBoxes).map((box, index) => (
-                    <SelectItem key={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : (box as ISerialNumber).id} value={isPendingMode ? pendingBoxKey(box as ISerialLotInput) : String((box as ISerialNumber).id)}>
-                      Caja {index + 1} · Serie {box.serial_number || "-"} · Lote {box.lot_number || "-"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="defect-search">Buscar defecto</Label>
-              <Input id="defect-search" value={defectSearch} onChange={(event) => setDefectSearch(event.target.value)} placeholder="Escribe el nombre del defecto" className="min-h-11" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="defect-catalog">Defecto de la instrucción de trabajo *</Label>
-              <Select
-                value={selectedDefectId}
-                onValueChange={setSelectedDefectId}
-                disabled={isSubmitting}
-              >
-                <SelectTrigger id="defect-catalog" className="min-h-11">
-                  <SelectValue placeholder="Selecciona un defecto asociado..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {defects.filter((defect) => String(defect.id) === selectedDefectId || defect.name.toLocaleLowerCase("es-MX").includes(defectSearch.trim().toLocaleLowerCase("es-MX"))).map((defect) => (
-                    <SelectItem key={defect.id} value={String(defect.id)}>
-                      {defect.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {defectSearch && !defects.some((defect) => defect.name.toLocaleLowerCase("es-MX").includes(defectSearch.trim().toLocaleLowerCase("es-MX"))) && <p className="text-sm text-muted-foreground">No se encontró el defecto. Pide a Admin o Manager que lo agregue a la instrucción.</p>}
-              {canManageInstructions && <a href="/instrucciones-trabajo" target="_blank" rel="noreferrer" className="block text-sm font-medium text-primary underline">Agregar defecto en instrucciones (abre otra pestaña)</a>}
-              <Button type="button" variant="outline" className="min-h-11" onClick={async () => setDefects(await fetchDefects(workInstructionId))}>Actualizar defectos</Button>
-            </div>
-
-            {/* Quantity */}
-            <div className="space-y-2">
-              <Label htmlFor="quantity">Cantidad *</Label>
-              <Input
-                className="min-h-11"
-                id="quantity"
-                type="number"
-                min="1"
-                max={availableQuantity || undefined}
-                step="1"
-                placeholder="Ej: 10"
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                aria-describedby="defect-quantity-help"
-                disabled={isSubmitting || !selectedBox}
-              />
-              <p id="defect-quantity-help" className="text-xs text-muted-foreground">
-                {selectedBox && (selectedBoxRejectedQuantity == null || selectedBoxRejectedQuantity === 0)
-                  ? "Esta caja no tiene piezas rechazadas registradas."
-                  : selectedBox
-                    ? `${availableQuantity} de ${selectedBoxRejectedQuantity} rechazadas disponibles por asignar.`
-                    : "Selecciona una caja para capturar la cantidad."}
-              </p>
-            </div>
-
-            {/* Evidence Upload */}
-            <div className="space-y-2">
-              <Label>Evidencia (Foto)</Label>
-              {evidenceFile && (
-                <div className="relative border rounded-lg p-2">
-                  <div className="flex items-center gap-2">
-                    {evidencePreview ? (
-                      <img
-                        src={evidencePreview}
-                        alt="Preview"
-                        className="h-16 w-16 object-cover rounded"
-                      />
-                    ) : (
-                      <div className="h-16 w-16 rounded bg-muted flex items-center justify-center">
-                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm truncate">{evidenceFile.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {(evidenceFile.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="min-h-11 min-w-11"
-                      onClick={handleRemoveFile}
-                      disabled={isSubmitting}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  {isSubmitting && uploadProgress > 0 && uploadProgress < 100 && (
-                    <Progress value={uploadProgress} className="h-1 mt-2" />
-                  )}
-                </div>
-              )}
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => cameraInputRef.current?.click()} disabled={isSubmitting}>
-                  <Camera className="h-4 w-4 mr-2" />Tomar foto
-                </Button>
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => fileInputRef.current?.click()} disabled={isSubmitting}>
-                  <Upload className="h-4 w-4 mr-2" />Seleccionar imagen
-                </Button>
-              </div>
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleFileSelect}
-                className="hidden"
-                disabled={isSubmitting}
-              />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileSelect}
-                className="hidden"
-                disabled={isSubmitting}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setIsModalOpen(false)}
-              disabled={isSubmitting}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              onClick={handleSubmit}
-              disabled={
-                isSubmitting ||
-                !selectedDefectId ||
-                !selectedBox ||
-                !Number.isInteger(Number(quantity)) ||
-                Number(quantity) <= 0 ||
-                Number(quantity) > availableQuantity
-              }
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Guardando...
-                </>
-              ) : (
-                isEditing ? "Guardar cambios" : "Agregar defecto"
-              )}
-            </Button>
-          </DialogFooter>
+          {defectEditor}
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </div>
   );
   }

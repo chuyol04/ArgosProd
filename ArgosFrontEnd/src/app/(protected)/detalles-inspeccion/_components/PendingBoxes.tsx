@@ -15,12 +15,13 @@ interface Props {
   boxes: ISerialLotInput[];
   onChange: (boxes: ISerialLotInput[]) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onActiveBoxChange?: (boxKey: string | null) => void;
   canRemove: (box: ISerialLotInput) => boolean;
   disabled: boolean;
   error?: string;
 }
 
-export function PendingBoxes({ boxes, onChange, onDirtyChange, canRemove, disabled, error }: Props) {
+export function PendingBoxes({ boxes, onChange, onDirtyChange, onActiveBoxChange, canRemove, disabled, error }: Props) {
   const [draft, setDraft] = useState<ISerialLotInput>(emptyBox);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [baseline, setBaseline] = useState<ISerialLotInput>(emptyBox);
@@ -39,10 +40,11 @@ export function PendingBoxes({ boxes, onChange, onDirtyChange, canRemove, disabl
     setEditingIndex(index);
     setDraft({ ...box });
     setBaseline({ ...box });
+    onActiveBoxChange?.(box.client_id ?? null);
     setMessage(null);
   };
   const switchTo = (target: number | "new") => {
-    if (target === "new") reset();
+    if (target === "new") { reset(); onActiveBoxChange?.(null); }
     else if (boxes[target]) selectBox(boxes[target], target);
     setSwitchTarget(null);
   };
@@ -60,10 +62,12 @@ export function PendingBoxes({ boxes, onChange, onDirtyChange, canRemove, disabl
     const invalid = validateInspectionBox(value);
     if (invalid) { setMessage(invalid); return false; }
     if (value.serial_number && boxes.some((box, index) => index !== editingIndex && box.serial_number.trim().toUpperCase() === value.serial_number)) { setMessage("Este número de serie ya fue agregado."); return false; }
-    if (editingIndex !== null) onChange(boxes.map((box, index) => index === editingIndex ? { ...value, client_id: box.client_id } : box));
+    if (editingIndex !== null) { onChange(boxes.map((box, index) => index === editingIndex ? { ...value, client_id: box.client_id } : box)); onActiveBoxChange?.(boxes[editingIndex].client_id ?? null); }
     else {
       if (boxes.length >= 20) { setMessage("Se permite un máximo de 20 cajas."); return false; }
-      onChange([...boxes, { ...value, client_id: crypto.randomUUID() }]);
+      const clientId = crypto.randomUUID();
+      onChange([...boxes, { ...value, client_id: clientId }]);
+      onActiveBoxChange?.(clientId);
     }
     reset();
     return true;
@@ -73,6 +77,7 @@ export function PendingBoxes({ boxes, onChange, onDirtyChange, canRemove, disabl
     if (editingIndex === index && dirty && !window.confirm("La caja activa tiene cambios sin actualizar. ¿Descartarlos?")) return;
     if (!window.confirm(`¿Eliminar la caja ${index + 1} pendiente?`)) return;
     onChange(boxes.filter((_, itemIndex) => itemIndex !== index));
+    onActiveBoxChange?.(null);
     if (editingIndex === index) reset();
     else if (editingIndex !== null && index < editingIndex) setEditingIndex(editingIndex - 1);
   };
@@ -94,7 +99,7 @@ export function PendingBoxes({ boxes, onChange, onDirtyChange, canRemove, disabl
         </details>
       </aside>
       {!disabled && <section className="min-w-0 rounded-lg border p-4" aria-label="Caja activa">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{editingIndex !== null ? `Caja activa ${editingIndex + 1}` : `Caja activa ${boxes.length + 1}`}</h3>{editingIndex !== null && <Button type="button" variant="ghost" className="min-h-11" onClick={() => requestSwitch("new")}>Nueva caja</Button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{editingIndex !== null ? `Caja activa ${editingIndex + 1}` : `Nueva caja ${boxes.length + 1}`}</h3>{editingIndex !== null && <Button type="button" variant="ghost" className="min-h-11" onClick={() => requestSwitch("new")}>Nueva caja</Button>}</div>
         <p className="mt-1 text-sm text-muted-foreground">Captura una serie, un lote o ambos.</p>
         <div className="mt-4 grid gap-3 xl:grid-cols-2">
           <label className="min-w-0 text-sm">Serie<Input aria-label="Número de serie" maxLength={50} value={draft.serial_number} onChange={(e) => update("serial_number", e.target.value)} className="mt-1 min-h-11" /></label>

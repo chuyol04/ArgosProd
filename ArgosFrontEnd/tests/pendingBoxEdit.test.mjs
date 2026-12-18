@@ -85,7 +85,8 @@ test('a box with pending defects cannot be removed', async () => {
 });
 
 test('adding a lot-only box with counters keeps repeated lots distinct', async () => {
-  const { root, changes } = await setup();
+  const selected = [];
+  const { root, changes } = await setup({ onActiveBoxChange: (key) => selected.push(key) });
   const lot = root.root.findAllByType('Input').find((item) => item.props['aria-label'] === 'Número de lote');
   await act(async () => lot.props.onChange({ target: { value: 'LOTE' } }));
   await act(async () => root.root.findAllByType('Button').find((item) => item.props['aria-label'] === 'Aumentar Inspeccionadas').props.onClick());
@@ -93,6 +94,7 @@ test('adding a lot-only box with counters keeps repeated lots distinct', async (
   assert.equal(changes[0].length, 2);
   assert.equal(changes[0][1].client_id, 'new-box');
   assert.equal(changes[0][1].accepted_pieces, 1);
+  assert.equal(selected.at(-1), 'new-box');
   await act(async () => root.unmount());
 });
 

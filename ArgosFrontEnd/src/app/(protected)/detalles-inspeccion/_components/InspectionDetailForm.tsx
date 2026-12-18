@@ -184,6 +184,7 @@ export default function InspectionDetailForm({
   const defectsSectionRef = useRef<DefectsSectionHandle>(null);
   const allowDiscardNavigation = useRef(false);
   const [boxDraftDirty, setBoxDraftDirty] = useState(false);
+  const [activeBoxKey, setActiveBoxKey] = useState<string | null>(null);
 
   // Required-field validation: errors are computed continuously but only
   // shown once the user leaves that field (touched) or tries to save.
@@ -876,6 +877,7 @@ export default function InspectionDetailForm({
               boxes={formData.serial_lots ?? []}
               onChange={handlePendingSerialsChange}
               onDirtyChange={setBoxDraftDirty}
+              onActiveBoxChange={setActiveBoxKey}
               canRemove={(box) => !defectsSectionRef.current?.hasPendingDefectsForBox(pendingBoxKey(box))}
               disabled={isReadOnly || !canEdit}
               error={showError("serial_numbers")}
@@ -927,6 +929,7 @@ export default function InspectionDetailForm({
             onTotalQuantityChange={setDefectsTotalQuantity}
             serialBoxes={serialBoxes}
             pendingSerialBoxes={formData.serial_lots ?? []}
+            activeBoxKey={activeBoxKey}
           />
         </CardContent>
       </Card>

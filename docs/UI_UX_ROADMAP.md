@@ -156,6 +156,8 @@ UI/UX-7.3.1 para revisión: una caja activa en creación, lista de cajas pendien
 
 UI/UX-7.3.1: implementación cerrada en la rama de trabajo. El aviso al navegar hacia atrás depende de las capacidades del navegador; en recorridos no cancelables puede perderse la captura y no existe recuperación en memoria entre páginas. La validación autenticada y física, incluida esta limitación, queda pendiente en 7.3.4 antes de liberar.
 
+UI/UX-7.3.2 en rama de trabajo: captura en línea de defectos para cajas pendientes, búsqueda sin acentos, evidencia opcional y estados separados de catálogo vacío y fallo con reintento. Los defectos de capturas existentes conservan su edición y guardado individuales. Pendientes la revisión de la entrega y la validación integral autenticada de 7.3.4.
+
 Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ### Alcance funcional separado

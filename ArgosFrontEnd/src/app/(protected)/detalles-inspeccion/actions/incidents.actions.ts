@@ -43,9 +43,9 @@ export interface UpdateIncidentData {
   evidence_url?: string | null;
 }
 
-export async function fetchDefects(workInstructionId?: number): Promise<IDefect[]> {
+export async function fetchDefectsResult(workInstructionId?: number): Promise<{ data: IDefect[]; error?: string }> {
   try {
-    if (!workInstructionId) return [];
+    if (!workInstructionId) return { data: [] };
     if (!EXPRESS_BASE_URL) {
       throw new Error("EXPRESS_BASE_URL is not defined");
     }
@@ -71,11 +71,15 @@ export async function fetchDefects(workInstructionId?: number): Promise<IDefect[
       throw new Error(json.motive || "Failed to fetch defects");
     }
 
-    return json.data || [];
+    return { data: json.data || [] };
   } catch (err) {
     console.error("Fetch defects error:", err);
-    return [];
+    return { data: [], error: "No se pudieron cargar los defectos. Inténtalo de nuevo." };
   }
+}
+
+export async function fetchDefects(workInstructionId?: number): Promise<IDefect[]> {
+  return (await fetchDefectsResult(workInstructionId)).data;
 }
 
 export async function fetchIncidentsByDetail(
