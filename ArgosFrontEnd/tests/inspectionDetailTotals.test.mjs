@@ -8,6 +8,7 @@ import { act, create } from 'react-test-renderer';
 import ts from 'typescript';
 import * as boxUtils from '../src/lib/inspectionBox.ts';
 import * as dateUtils from '../src/lib/dateTimeUtils.ts';
+import * as historyGuard from '../src/lib/guardHistoryTraversal.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const source = new URL('../src/app/(protected)/detalles-inspeccion/_components/InspectionDetailForm.tsx', import.meta.url);
@@ -24,7 +25,14 @@ let submitted;
 let confirmCount = 0;
 let successfulSave = false;
 let destination;
-const window = { addEventListener: (key, cb) => listeners.set(key, cb), removeEventListener: (key) => listeners.delete(key), confirm: () => { confirmCount++; return confirmResult; }, location: { origin: 'http://localhost', href: 'http://localhost/detalle' }, matchMedia: () => ({ matches: true }) };
+const navigation = new EventTarget();
+const window = { navigation, addEventListener: (key, cb) => listeners.set(key, cb), removeEventListener: (key) => listeners.delete(key), confirm: () => { confirmCount++; return confirmResult; }, location: { origin: 'http://localhost', href: 'http://localhost/detalle' }, matchMedia: () => ({ matches: true }) };
+const back = (cancelable = true) => {
+  const event = new Event('navigate', { cancelable });
+  Object.assign(event, { navigationType: 'traverse', destination: { sameDocument: true } });
+  navigation.dispatchEvent(event);
+  return event;
+};
 const document = { addEventListener() {}, removeEventListener() {} };
 const mockedRequire = (name) => {
   if (name === 'react' || name === 'react/jsx-runtime') return nativeRequire(name);
@@ -33,6 +41,7 @@ const mockedRequire = (name) => {
   if (name.endsWith('/userContext')) return { useUser: () => ({ user: { id: 1, name: 'Prueba', roles: ['Inspector'] } }) };
   if (name.endsWith('/inspectionBox')) return boxUtils;
   if (name.endsWith('/dateTimeUtils')) return dateUtils;
+  if (name.endsWith('/guardHistoryTraversal')) return historyGuard;
   if (name.endsWith('/clientScope')) return { CLIENT_SCOPE_CHANGE_EVENT: 'argos:before-client-change' };
   if (name.includes('/actions/detalles-inspeccion.actions')) return { fetchInspectorsForSelect: async () => [], createInspectionDetail: async (data) => { submitted = data; return successfulSave ? { success: true, id: 9, serial_numbers: [] } : { success: false, error: 'Prueba' }; } };
   if (name === './DefectsSection') return { DefectsSection };
@@ -58,6 +67,10 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   const b = { client_id: 'b', serial_number: 'B', lot_number: '', inspected_pieces: 20, rejected_pieces: 1, accepted_pieces: 19, reworked_pieces: 2 };
   const setBoxes = async (boxes) => act(async () => root.root.findByType('PendingBoxes').props.onChange(boxes));
   await setBoxes([a, b]);
+  confirmResult = false;
+  assert.equal(back().defaultPrevented, true);
+  confirmResult = true;
+  assert.equal(back().defaultPrevented, false);
   assert.equal(root.root.findByType('DefectsSection').props.rejectedPieces, 5);
   assert.equal(metric(root, 'Piezas inspeccionadas'), '120');
   assert.equal(metric(root, 'Horas estimadas'), '2.00 horas');
@@ -93,6 +106,8 @@ test('parent recomputes four totals, rate and defect warning on add, edit and re
   confirmCount = 0;
   await act(async () => { save().props.onClick(); await new Promise((resolve) => setImmediate(resolve)); });
   assert.equal(destination, '/home');
+  assert.equal(confirmCount, 0);
+  assert.equal(back().defaultPrevented, false);
   assert.equal(confirmCount, 0);
   successfulSave = false;
   confirmResult = false;
