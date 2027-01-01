@@ -158,11 +158,18 @@ Avance UI/UX-7.3 integrado:
 - 7.3.3 y 7.3.4: revisión de jornada y modalidad, recuperación manual de guardado parcial, bloqueo durante el envío y verificación del reporte cuando el resultado de la creación es incierto.
 - El propietario aceptó para la integración la posibilidad de perder una captura al usar Atrás en un recorrido no cancelable. Falta comprobar en navegador autenticado los cuatro anchos, roles, guardado y cámara física. [Decisión e integración en el Issue #2](https://github.com/chuyol04/ArgosProd/issues/2#issuecomment-7835611007).
 
-La [matriz de verificación](UI_UX_7_PROGRESS.md#próxima-validación-de-uiux-73) precede a la caracterización del flujo de preparación y seguimiento de Admin/Manager. El [plan del Inspector](INSPECTOR_UX_PLAN.md) conserva los objetivos y las métricas del ciclo.
+El propietario confirmó la revisión manual de la versión `f800947` en sus dispositivos. La [matriz de verificación](UI_UX_7_PROGRESS.md#próxima-validación-de-uiux-73) conserva los casos que todavía no cuentan con evidencia individual. El [plan del Inspector](INSPECTOR_UX_PLAN.md) conserva los objetivos y las métricas del ciclo.
+
+### Preparación y seguimiento de Admin y Manager
+
+- **Preparación.** Inicio enlaza a Instrucciones de trabajo. Allí se define servicio, pieza, fecha de inicio de la contención, modalidad, defectos, colaboradores y documentos. Los permisos siguen dependiendo del rol y del alcance de cliente.
+- **Seguimiento.** Inicio enlaza a Reportes, que agrupa las capturas por instrucción. Los detalles siguen siendo la entrada para revisar o corregir una jornada. La bandeja no tiene un estado operativo explícito de reporte activo, cerrado o pendiente de revisión.
+- **Primera corrección.** Si se crea una IT pero una operación posterior falla, mostrar su ID y los colaboradores, defectos o documentos cuyo guardado no se confirmó. Abrir esa IT para completar lo pendiente desde el formulario de edición. Verificar con ambos roles y un fallo controlado que quede una sola instrucción.
+- **Siguiente observación.** Medir qué enlace o dato falta para pasar de una IT preparada a sus reportes y encontrar una captura para corregir. Priorizar cambios en las pantallas existentes antes de ampliar estados o contratos.
 
 ## Optimización técnica — herramientas con Bun
 
-La instalación de dependencias y las suites usan Bun 1.5.0. Cada aplicación tiene un `bun.lock` migrado desde npm con las versiones del piloto. El lockfile anterior de pnpm del frontend fijaba Next.js 15.4.4, mientras que el de npm fijaba 15.4.10. Los Dockerfiles y Compose de desarrollo instalan con `bun install --frozen-lockfile`. Next.js y Express conservan Node.js como runtime.
+Integrado en `main` en [`f800947`](https://github.com/chuyol04/ArgosProd/pull/3). La instalación de dependencias y las suites usan Bun 1.5.0. Cada aplicación tiene un `bun.lock` migrado desde npm con las versiones del piloto. El lockfile anterior de pnpm del frontend fijaba Next.js 15.4.4, mientras que el de npm fijaba 15.4.10. Los Dockerfiles y Compose de desarrollo instalan con `bun install --frozen-lockfile`. Next.js y Express conservan Node.js como runtime.
 
 Piloto sobre `4e595b7` con Bun 1.5.0: se generaron e instalaron ambos lockfiles en Windows y Alpine. En Alpine pasaron 32 pruebas de frontend con Bun y 37 de backend con Bun y Node. Node cargó SWC, Sharp, Lightning CSS y Tailwind Oxide. Bun omitió cuatro scripts de instalación en frontend y dos en backend con su política predeterminada.
 
@@ -170,9 +177,9 @@ El build de Next generó el artefacto `standalone` y `tsc --noEmit` pasó. Al ar
 
 Verificación de la migración: instalación congelada y 69 pruebas en Windows, ESLint y TypeScript del frontend, y compilación de ambas imágenes en Alpine. Las imágenes finales arrancaron con Node. El frontend sirvió `/login` y un recurso estático y redirigió `/home` sin sesión. El backend devolvió 401 en `/reports` sin sesión. La prueba HTTP está aislada y no usa credenciales reales.
 
-Como referencia preliminar, en el mismo contenedor Alpine las 37 pruebas del backend tardaron 191 ms con Bun y 1033 ms con Node 20.20.2, medianas de tres ejecuciones tras calentamiento. Queda por comparar el tiempo de instalación en condiciones equivalentes. Esta prueba usa datos simulados y no mide el rendimiento de los servicios.
+Como referencia preliminar, en el mismo contenedor Alpine las 37 pruebas del backend tardaron 191 ms con Bun y 1033 ms con Node 20.20.2, medianas de tres ejecuciones tras calentamiento. La instalación de producción del backend, con el mismo manifiesto y los locks equivalentes, tardó 8,4 s con Bun y 27,3 s con npm en una corrida con cachés vacías. Con caché caliente y sin reutilizar `node_modules`, las medianas de tres corridas alternadas fueron 4,9 s y 50,0 s, respectivamente. Los tiempos variaron entre corridas y reflejan el contenedor local, no la VPS ni el tiempo de respuesta de Argos.
 
-- **Instalación y pruebas.** El piloto verificó instalación congelada en Windows y Alpine y la carga de paquetes nativos. Las suites usan `bun run test` desde cada aplicación. Queda por medir la instalación con caché fría y caliente antes de atribuir una mejora de rendimiento al gestor.
+- **Instalación y pruebas.** El piloto verificó instalación congelada en Windows y Alpine y la carga de paquetes nativos. Las suites usan `bun run test` desde cada aplicación.
 - **Formato.** Empezar con `bun fmt --check` en archivos nuevos o modificados. Los valores por defecto marcaron 169 archivos en `src` y `tests` del frontend. Separar cualquier normalización masiva.
 - **Lint y tipos.** Conservar los controles actuales hasta comprobar paridad. `bun lint --no-script src` terminó con 11 advertencias y aún usa dependencias de ESLint para cargar la configuración y ejecutar reglas de Next.js y accesibilidad. `bun check` reportó dos imports CSS sin declaración que `tsc` acepta. Las pruebas todavía usan la API `typescript.transpileModule`.
 - **Validación manual.** El propietario realizará las pruebas visuales y de interacción en los dispositivos de trabajo. Registrar sus resultados en la matriz de UI/UX-7.3 antes de atribuir cobertura al flujo autenticado.

@@ -288,6 +288,7 @@ export default function WorkInstructionsTable({ initialData, defaultServiceId }:
           workInstructionId={selectedId}
           open={modalOpen}
           onOpenChange={setModalOpen}
+          onEditCreatedInstruction={handleUpdate}
           defaultServiceId={defaultServiceId}
         />
 

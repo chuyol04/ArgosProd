@@ -49,6 +49,7 @@ interface WorkInstructionModalProps {
   workInstructionId?: number | null; // null/undefined = create mode, number = edit mode
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onEditCreatedInstruction: (id: number) => void;
   defaultServiceId?: number; // For create mode, pre-select service
 }
 
@@ -56,6 +57,7 @@ export default function WorkInstructionModal({
   workInstructionId,
   open,
   onOpenChange,
+  onEditCreatedInstruction,
   defaultServiceId,
 }: WorkInstructionModalProps) {
   const isEditMode = !!workInstructionId;
@@ -63,6 +65,7 @@ export default function WorkInstructionModal({
   const [isPending, startTransition] = useTransition();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partialCreation, setPartialCreation] = useState<{ id: number; pending: string[] } | null>(null);
   const [services, setServices] = useState<IServiceOption[]>([]);
   const [parts, setParts] = useState<IPartOption[]>([]);
   const [users, setUsers] = useState<IUserOption[]>([]);
@@ -91,6 +94,7 @@ export default function WorkInstructionModal({
   useEffect(() => {
     if (!open) {
       setError(null);
+      setPartialCreation(null);
       setFormData({
         service_id: defaultServiceId ? String(defaultServiceId) : "",
         part_name: "",
@@ -225,6 +229,7 @@ export default function WorkInstructionModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending || partialCreation) return;
     setError(null);
 
     if (!formData.service_id || !formData.part_name.trim() || !formData.start_date ||
@@ -292,25 +297,21 @@ export default function WorkInstructionModal({
           return;
         }
 
-        // Add collaborators if any selected
+        const pending: string[] = [];
         if (selectedCollaborators.length > 0 && result.id) {
-          await updateWorkInstructionCollaborators(result.id, selectedCollaborators);
+          const collabResult = await updateWorkInstructionCollaborators(result.id, selectedCollaborators)
+            .catch(() => ({ success: false }));
+          if (!collabResult.success) pending.push("Colaboradores");
         }
 
         if (selectedDefects.length > 0 && result.id) {
-          const defectResult = await updateWorkInstructionDefects(result.id, selectedDefects);
-          if (!defectResult.success) {
-            setError(defectResult.error || "La IT se creó, pero no se pudieron asociar los defectos");
-            return;
-          }
+          const defectResult = await updateWorkInstructionDefects(result.id, selectedDefects)
+            .catch(() => ({ success: false }));
+          if (!defectResult.success) pending.push("Defectos");
         }
 
-        // Upload + link any files attached during creation. The IT already
-        // exists at this point, so a failed upload never leaves an orphaned
-        // file or an incomplete record - it's just reported to the user.
-        // Main IT goes first (and is flagged is_main_it), then complements.
+        // Add documents after creation so the upload can use the real instruction ID.
         if ((queuedMainFile || queuedComplementaryFiles.length > 0) && result.id) {
-          const failedFiles: string[] = [];
           const uploadsToProcess: { file: File; isMain: boolean }[] = [
             ...(queuedMainFile ? [{ file: queuedMainFile, isMain: true }] : []),
             ...queuedComplementaryFiles.map((file) => ({ file, isMain: false })),
@@ -325,17 +326,16 @@ export default function WorkInstructionModal({
                 undefined,
                 isMain
               );
-              if (!evidenceResult.success) failedFiles.push(file.name);
+              if (!evidenceResult.success) pending.push(`Documento: ${file.name}`);
             } catch {
-              failedFiles.push(file.name);
+              pending.push(`Documento: ${file.name}`);
             }
           }
-          if (failedFiles.length > 0) {
-            setError(
-              `La instrucción de trabajo se creó, pero no se pudieron adjuntar: ${failedFiles.join(", ")}. Puedes intentarlo de nuevo desde "Editar".`
-            );
-            return;
-          }
+        }
+
+        if (pending.length > 0 && result.id) {
+          setPartialCreation({ id: result.id, pending });
+          return;
         }
       }
 
@@ -354,17 +354,32 @@ export default function WorkInstructionModal({
         <div className="border-border border-b p-4 pr-12 sm:p-6 sm:pr-12">
           <DialogHeader>
             <DialogTitle>
-              {isEditMode ? "Editar instrucción de trabajo" : "Nueva instrucción de trabajo"}
+              {partialCreation ? "Instrucción creada con pendientes" : isEditMode ? "Editar instrucción de trabajo" : "Nueva instrucción de trabajo"}
             </DialogTitle>
             <DialogDescription>
-              {isEditMode
+              {partialCreation ? "Abre la instrucción para verificar qué quedó guardado y completar lo que falte." : isEditMode
                 ? "Revisa cada sección y guarda los cambios al terminar."
                 : "Define la información, modalidad, defectos, colaboradores y documentos de la instrucción."}
             </DialogDescription>
           </DialogHeader>
         </div>
 
-        {isLoading ? (
+        {partialCreation ? (
+          <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+            <div className="space-y-2 text-sm" role="alert">
+              <p>La instrucción #{partialCreation.id} se creó. No se pudo confirmar el guardado de:</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {partialCreation.pending.map((item, index) => <li key={index} className="break-words">{item}</li>)}
+              </ul>
+            </div>
+            <DialogFooter>
+              <Button type="button" className="min-h-11" onClick={() => {
+                onEditCreatedInstruction(partialCreation.id);
+                setPartialCreation(null);
+              }}>Abrir instrucción</Button>
+            </DialogFooter>
+          </div>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-16">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           </div>
