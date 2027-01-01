@@ -18,6 +18,8 @@ Executable code and `ArgosBackEnd/new_mysql_schema.sql` remain authoritative. If
 
 ## Commands
 
+Install with Bun 1.5.0 in each application directory using `bun install --frozen-lockfile`. Each app owns its `bun.lock`. Next.js and Express still run on Node.js.
+
 ### Backend (`ArgosBackEnd/`)
 ```bash
 # Development server with hot reload
@@ -38,20 +40,25 @@ npm run build
 
 # Lint
 npm run lint
+
+# Type checking (after Next.js generates its types)
+bun run typecheck
 ```
 
 ### Tests (from repo root)
 ```bash
-node --test ArgosBackEnd/tests/*.test.js
-node --experimental-strip-types --test ArgosFrontEnd/tests/*.test.mjs
+bun --cwd ArgosBackEnd run test
+bun --cwd ArgosFrontEnd run test
 ```
+
+For formatting, run `bun fmt --check <files>` on new or edited files. Avoid repository-wide formatting changes in feature work.
 
 ### Local Docker stack
 ```bash
 # MySQL (localhost:3307) + MongoDB (localhost:27017) only
 docker compose -f docker-compose.dev.yml up -d mysql mongo
 # Full stack (adds backend :3001 and frontend :3000)
-docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
 ### Database
@@ -186,8 +193,8 @@ Canonical rules: [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md). Data model:
 - Client report screen groups by date + shift, with totals and consolidated
   defect descriptions. No per-box cards. Excel retains the individual boxes,
   series, lots, counts and defects. Existing RATE/FULL TIME hours are preserved.
-- Regression commands: `node --test ArgosBackEnd/tests/*.test.js` and
-  `node --experimental-strip-types --test ArgosFrontEnd/tests/*.test.mjs`.
+- Regression commands: `bun --cwd ArgosBackEnd run test` and
+  `bun --cwd ArgosFrontEnd run test`.
 
 ### Completed Features
 - Authentication flow (Firebase + session cookies)

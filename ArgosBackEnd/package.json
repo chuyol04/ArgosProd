@@ -2,10 +2,12 @@
   "name": "facturacionfinal",
   "version": "0.0.0",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "type": "module",
   "scripts": {
     "start": "node ./bin/www",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "bun test ./tests ./lib/helpers"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

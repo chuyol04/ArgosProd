@@ -307,6 +307,9 @@ docker compose ps
 
 Actualizar **ambos** servicios: la validación y cantidad automática se aplican
 tanto en pantalla como en el backend. Un reinicio solo no reconstruye imágenes.
+Los Dockerfiles usan Bun 1.5.0 para instalar desde los `bun.lock` de cada
+aplicación. Docker descarga la imagen de Bun durante el build, por lo que no se
+requiere instalar Bun en la VPS. Los contenedores finales ejecutan Node.js.
 Usar `docker compose build --no-cache backend frontend` únicamente si existe
 evidencia de una imagen obsoleta. No borrar volúmenes ni importar el esquema inicial.
 

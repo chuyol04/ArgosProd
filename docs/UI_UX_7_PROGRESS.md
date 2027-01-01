@@ -1,6 +1,6 @@
 # Argos — Seguimiento UI/UX-7
 
-Última actualización: 16 de diciembre de 2026.
+Última actualización: 31 de diciembre de 2026. Los Bloques 1 y 2 y sus pruebas de esta página son antecedentes de la versión actual.
 
 ## Objetivo de la fase
 
@@ -10,7 +10,7 @@ Plan de trabajo: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
 
 ## Estado actual
 
-**Bloques 1 y 2 implementados. Inicio, Reportes y el formulario de Detalle fueron validados visualmente en móvil y escritorio.**
+**UI/UX-7.3.4 integrada en `main` en `4e595b7`.** Las revisiones visuales descritas para los Bloques 1 y 2 corresponden a versiones anteriores. Falta la validación de la versión integrada con cuentas de prueba y dispositivo físico.
 
 ### Completado
 
@@ -86,9 +86,20 @@ Usar datos no sensibles y el dispositivo habitual del Inspector. Registrar para 
 | Adjuntar o tomar evidencia | Pendiente | Pendiente | Pendiente | Pendiente | |
 | Corregir validación y guardar | Pendiente | Pendiente | Pendiente | Pendiente | |
 
-## Próxima acción exacta
+## Próxima validación de UI/UX-7.3
 
-Validar en producción con datos reales el recorrido del Inspector: instrucción preparada → reporte → detalle → caja → defecto/evidencia → guardado. Registrar tiempos, dudas y cualquier diferencia de datos; no corregir en producción sin reproducirla primero.
+El propietario hará la validación manual en sus dispositivos de trabajo. Usar cuentas autorizadas y registros ficticios en un entorno aislado. Registrar SHA, navegador, ancho, rol y resultado de cada caso. En móvil, anotar también el modelo y el sistema. Conservar la evidencia sin datos sensibles.
+
+| Caso | Resultado esperado | Estado |
+|---|---|---|
+| Inspector en 390, 768, 1024 y 1440 px | Inicio y Reportes permiten encontrar el trabajo. Detalle se usa sin desbordamiento horizontal y señala dónde corregir un error. | Pendiente |
+| Inspector, Manager y Admin | Se respeta la identidad del Inspector y la selección permitida para los otros roles. Cambiar de cliente conserva la captura al cancelar y aplica el alcance autorizado al confirmar. | Pendiente |
+| Captura y relectura | Verificar caja sin rechazos y caja con rechazo, jornada nocturna, RATE/FULL TIME, distribución de defectos y totales tras volver a abrir el detalle. | Pendiente |
+| Cámara y archivo en teléfono físico | La vista previa corresponde al archivo elegido. La evidencia confirmada aparece en el detalle, incluso tras recargar. | Pendiente |
+| Errores, guardado parcial e incertidumbre | El catálogo vacío se distingue de un fallo. Tras un guardado parcial o una respuesta incierta, se puede comprobar qué se registró sin duplicar el detalle. | Pendiente |
+| Atrás y salida | Verificar cuándo aparece el aviso. Registrar los recorridos no cancelables y si se pierde la captura. | Pendiente, riesgo aceptado para integrar |
+
+La validación integrada más amplia incluye el portal Cliente, el aislamiento entre clientes y la exportación. Registrar diferencias reproducibles antes de ampliar el diseño.
 
 Prioridades resultantes de la crítica:
 
@@ -119,7 +130,7 @@ Al reanudar en otra sesión:
 1. Leer `HANDOFF.md`, `PRODUCT.md`, este archivo y `docs/INSPECTOR_UX_PLAN.md`.
 2. Revisar `git status --short`, `git log -2 --oneline` y la disponibilidad de Docker.
 3. Consultar primero codebase-memory-mcp y después `graphify-out/graph.json` para relaciones transversales.
-4. No repetir el análisis de producto ni rehacer el plan; continuar desde “Próxima acción exacta”.
+4. Continuar desde la [matriz de validación](#próxima-validación-de-uiux-73).
 5. Actualizar este archivo al cerrar cada bloque con: fecha, archivos cambiados, validaciones, hallazgos y siguiente acción.
 6. Actualizar `HANDOFF.md` si cambia el estado global, aparece un riesgo o se toma una decisión durable.
 

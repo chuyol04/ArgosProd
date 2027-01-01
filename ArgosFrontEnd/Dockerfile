@@ -1,8 +1,12 @@
-# Stage 1: deps
-FROM node:20-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS bun
+
+FROM node:20-alpine AS tooling
 WORKDIR /app
-COPY package*.json ./
-RUN npm install
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+
+FROM tooling AS deps
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 # Stage 2: build
 FROM node:20-alpine AS builder

@@ -40,10 +40,12 @@ services:
       retries: 5
 
   backend:
-    image: node:20-alpine
+    build:
+      context: ./ArgosBackEnd
+      target: tooling
     container_name: argos_backend
     working_dir: /app
-    command: sh -c "npm install && npm run dev"
+    command: sh -c "bun install --frozen-lockfile && exec npm run dev"
     restart: unless-stopped
     depends_on:
       mysql:
@@ -69,10 +71,12 @@ services:
       CORS_FRONT_ORIGIN: http://localhost:3000
 
   frontend:
-    image: node:20-alpine
+    build:
+      context: ./ArgosFrontEnd
+      target: tooling
     container_name: argos_frontend
     working_dir: /app
-    command: sh -c "npm install && npm run dev"
+    command: sh -c "bun install --frozen-lockfile && exec npm run dev"
     restart: unless-stopped
     depends_on:
       backend:

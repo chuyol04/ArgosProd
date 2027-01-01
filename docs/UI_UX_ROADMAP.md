@@ -100,7 +100,7 @@ Estado: completada.
 
 ### UI/UX-7 — Experiencia diaria del Inspector
 
-Estado: Bloques 1 y 2 y correctivo UI/UX-7.1 completados. UI/UX-7.2 integrada en `main` en `a9f9631`; la validación visual detallada por ancho y los estados de error siguen pendientes. No se ha autorizado su despliegue.
+Estado: implementación hasta UI/UX-7.3.4 integrada en `main` en `4e595b7`. Falta completar la verificación autenticada y física de esta versión. El estado del despliegue en la VPS no se ha verificado.
 
 - Priorizar el trabajo diario del Inspector con poca experiencia digital.
 - Reducir clics y hacer evidente qué acción sigue en Inicio, Reportes y Detalle.
@@ -150,19 +150,32 @@ Avance UI/UX-7.2 — bandeja operativa del Inspector:
 - No se modificaron backend, esquema, permisos, aislamiento de clientes, cálculos, persistencia, exportación ni rutas.
 - UI/UX-7.3 (caja activa y corrección de cajas temporales) permanece fuera de esta fase.
 
-Avance UI/UX-7.3 en rama de trabajo: identidad automática del Inspector aplicada en interfaz y backend; Admin y Manager conservan la selección. Se añadió edición de cajas pendientes conservando su identidad, búsqueda y actualización de defectos, y ajustes de ancho móvil. Pendientes la comprobación visual en teléfono y la revisión integral de la fase antes de integrar o desplegar.
+Avance UI/UX-7.3 integrado:
 
-UI/UX-7.3.1 para revisión: una caja activa en creación, lista de cajas pendientes y totales adaptable, controles de cantidad y confirmaciones antes de descartar o eliminar. Una caja con defectos pendientes no se elimina hasta resolverlos. Los registros existentes conservan sus guardados individuales. Defectos en línea y revisión final corresponden a 7.3.2 y 7.3.3; la validación visual autenticada sigue pendiente.
+- Identidad automática del Inspector en interfaz y backend. Admin y Manager conservan la selección.
+- 7.3.1: una caja activa, edición de cajas pendientes con identidad estable, totales y confirmaciones antes de descartar o eliminar. Los registros existentes conservan sus guardados individuales.
+- 7.3.2: defectos en línea, búsqueda sin acentos y evidencia opcional. El catálogo distingue vacío y fallo con reintento.
+- 7.3.3 y 7.3.4: revisión de jornada y modalidad, recuperación manual de guardado parcial, bloqueo durante el envío y verificación del reporte cuando el resultado de la creación es incierto.
+- El propietario aceptó para la integración la posibilidad de perder una captura al usar Atrás en un recorrido no cancelable. Falta comprobar en navegador autenticado los cuatro anchos, roles, guardado y cámara física. [Decisión e integración en el Issue #2](https://github.com/chuyol04/ArgosProd/issues/2#issuecomment-7835611007).
 
-UI/UX-7.3.1: implementación cerrada en la rama de trabajo. El aviso al navegar hacia atrás depende de las capacidades del navegador; en recorridos no cancelables puede perderse la captura y no existe recuperación en memoria entre páginas. La validación autenticada y física, incluida esta limitación, queda pendiente en 7.3.4 antes de liberar.
+La [matriz de verificación](UI_UX_7_PROGRESS.md#próxima-validación-de-uiux-73) precede a la caracterización del flujo de preparación y seguimiento de Admin/Manager. El [plan del Inspector](INSPECTOR_UX_PLAN.md) conserva los objetivos y las métricas del ciclo.
 
-UI/UX-7.3.2 en rama de trabajo: captura en línea de defectos para cajas pendientes, búsqueda sin acentos, evidencia opcional y estados separados de catálogo vacío y fallo con reintento. Los defectos de capturas existentes conservan su edición y guardado individuales. Pendientes la revisión de la entrega y la validación integral autenticada de 7.3.4.
+## Optimización técnica — herramientas con Bun
 
-UI/UX-7.3.3 en rama de trabajo para revisión: resumen de jornada y modalidad, avisos de guardado diferenciado y recuperación manual ante guardado parcial. Las operaciones de defectos con resultado incierto deben comprobarse en el detalle antes de repetirlas. La validación visual, autenticada y física sigue pendiente en 7.3.4; el riesgo de navegación no cancelable sigue abierto antes de liberar.
+La instalación de dependencias y las suites usan Bun 1.5.0. Cada aplicación tiene un `bun.lock` migrado desde npm con las versiones del piloto. El lockfile anterior de pnpm del frontend fijaba Next.js 15.4.4, mientras que el de npm fijaba 15.4.10. Los Dockerfiles y Compose de desarrollo instalan con `bun install --frozen-lockfile`. Next.js y Express conservan Node.js como runtime.
 
-UI/UX-7.3.4 en curso: corregidos el descarte de un defecto en edición, la interacción durante el envío y el tratamiento de creación con resultado incierto. La matriz autenticada 390/768/1024/1440, roles, cámara y guardado real sigue pendiente por falta de entorno y cuentas de prueba; no se considera validada. La pérdida de borrador en navegación no cancelable requiere solución o aceptación explícita antes de integrar y liberar.
+Piloto sobre `4e595b7` con Bun 1.5.0: se generaron e instalaron ambos lockfiles en Windows y Alpine. En Alpine pasaron 32 pruebas de frontend con Bun y 37 de backend con Bun y Node. Node cargó SWC, Sharp, Lightning CSS y Tailwind Oxide. Bun omitió cuatro scripts de instalación en frontend y dos en backend con su política predeterminada.
 
-Plan detallado: [`INSPECTOR_UX_PLAN.md`](INSPECTOR_UX_PLAN.md).
+El build de Next generó el artefacto `standalone` y `tsc --noEmit` pasó. Al arrancar el artefacto con Node en el contenedor de prueba, `/login` devolvió 200 y `/home` redirigió a `/login` con 307 sin sesión. Se mantuvo el aviso conocido por falta de `EXPRESS_BASE_URL` al generar `/inspections/create`. Quedan por probar la sesión real y el flujo con datos.
+
+Verificación de la migración: instalación congelada y 69 pruebas en Windows, ESLint y TypeScript del frontend, y compilación de ambas imágenes en Alpine. Las imágenes finales arrancaron con Node. El frontend sirvió `/login` y un recurso estático y redirigió `/home` sin sesión. El backend devolvió 401 en `/reports` sin sesión. La prueba HTTP está aislada y no usa credenciales reales.
+
+Como referencia preliminar, en el mismo contenedor Alpine las 37 pruebas del backend tardaron 191 ms con Bun y 1033 ms con Node 20.20.2, medianas de tres ejecuciones tras calentamiento. Queda por comparar el tiempo de instalación en condiciones equivalentes. Esta prueba usa datos simulados y no mide el rendimiento de los servicios.
+
+- **Instalación y pruebas.** El piloto verificó instalación congelada en Windows y Alpine y la carga de paquetes nativos. Las suites usan `bun run test` desde cada aplicación. Queda por medir la instalación con caché fría y caliente antes de atribuir una mejora de rendimiento al gestor.
+- **Formato.** Empezar con `bun fmt --check` en archivos nuevos o modificados. Los valores por defecto marcaron 169 archivos en `src` y `tests` del frontend. Separar cualquier normalización masiva.
+- **Lint y tipos.** Conservar los controles actuales hasta comprobar paridad. `bun lint --no-script src` terminó con 11 advertencias y aún usa dependencias de ESLint para cargar la configuración y ejecutar reglas de Next.js y accesibilidad. `bun check` reportó dos imports CSS sin declaración que `tsc` acepta. Las pruebas todavía usan la API `typescript.transpileModule`.
+- **Validación manual.** El propietario realizará las pruebas visuales y de interacción en los dispositivos de trabajo. Registrar sus resultados en la matriz de UI/UX-7.3 antes de atribuir cobertura al flujo autenticado.
 
 ### Alcance funcional separado
 

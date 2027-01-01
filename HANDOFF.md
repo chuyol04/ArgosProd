@@ -1,12 +1,10 @@
 # HANDOFF — Argos
 
-Última actualización: 18 de diciembre de 2026.
+Última actualización: 31 de diciembre de 2026.
 
-**Continuidad UI/UX-7.3:** trabajar en `feature/ui-ux-7-3-inspector`. La implementación de 7.3.1 se cerró con riesgo residual documentado de pérdida de borrador en navegación no cancelable; 7.3.2 incorpora captura en línea de defectos y evidencia para revisión; 7.3.3 añade revisión de jornada y guardado parcial con recuperación manual para revisión. La validación autenticada, visual y física queda pendiente en 7.3.4 antes de liberar. Consultar el Issue #2 y el roadmap para el estado y SHA más recientes; no integrar ni desplegar sin autorización.
+**Continuidad:** UI/UX-7.3.4 está integrada en `main` en `4e595b7`. El propietario aceptó para la integración el riesgo de pérdida de borrador en recorridos Atrás no cancelables. Sigue pendiente la [matriz autenticada y física](docs/UI_UX_7_PROGRESS.md#próxima-validación-de-uiux-73). El propietario informó que no disponía de entorno móvil aislado ni de cuentas de prueba. El despliegue de este SHA no se ha verificado. [Integración en el Issue #2](https://github.com/chuyol04/ArgosProd/issues/2#issuecomment-7835644309).
 
-**UI/UX-7.3.4 en curso:** correcciones para defecto sin confirmar, bloqueo durante envío y resultado incierto de creación. El propietario informó que no cuenta con entorno aislado accesible desde teléfono ni cuentas de prueba. Permanecen bloqueadas la matriz autenticada y física y la decisión sobre la pérdida de borrador en recorridos no cancelables; no integrar ni liberar hasta satisfacer esas condiciones. Consultar el Issue #2 para pruebas y SHA.
-
-**Actualización de continuidad:** UI/UX-7.2 y las correcciones del modal se integraron en `main` en `a9f9631`, con autorización del propietario. El propietario informó que revisó Inspector, Manager y Admin sin problemas; sigue pendiente documentar la matriz visual por ancho y los estados de error. La integración no implica despliegue. Las secciones históricas siguientes pueden describir estados anteriores.
+El propietario realizará la validación visual y física. En paralelo, el [cambio técnico](docs/UI_UX_ROADMAP.md#optimización-técnica--herramientas-con-bun) adopta Bun 1.5.0 para instalar dependencias y ejecutar las suites. Docker conserva Node.js y el frontend conserva ESLint y TypeScript. Las secciones siguientes son históricas. Para retomar el trabajo, usar este estado y el roadmap.
 
 ## 1. Estado general
 
