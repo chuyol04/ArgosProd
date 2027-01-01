@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -36,7 +36,7 @@ import {
 } from "@/app/(protected)/reportes-inspeccion/actions/reportes-inspeccion.actions";
 import { toDateInputValue, formatDateDisplay } from "@/lib/dateTimeUtils";
 import { useUser } from "@/contexts/users/userContext";
-import { isInspectorOnly } from "@/lib/constants/roles";
+import { isInspectorOnly, isManagerOrAbove } from "@/lib/constants/roles";
 
 type ModalMode = "create" | "edit" | "view";
 
@@ -48,6 +48,8 @@ interface ReportModalProps {
 }
 
 const formatDate = formatDateDisplay;
+const normalizeCaptureSearch = (value: string | null | undefined) =>
+  (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("es-MX");
 
 export default function ReportModal({
   reportId,
@@ -70,7 +72,31 @@ export default function ReportModal({
   // Data state
   const [workInstructions, setWorkInstructions] = useState<IWorkInstructionOption[]>([]);
   const [inspectionDetails, setInspectionDetails] = useState<IInspectionDetail[]>([]);
+  const [captureSearch, setCaptureSearch] = useState("");
+  const captureSearchInput = useRef<HTMLInputElement>(null);
   const [reportDetails, setReportDetails] = useState<IInspectionReportDetails | null>(null);
+
+  const canSearchCaptures = isManagerOrAbove(user?.roles ?? []) && inspectionDetails.length > 1;
+  const captureQuery = canSearchCaptures ? normalizeCaptureSearch(captureSearch) : "";
+  const visibleCaptures = inspectionDetails.flatMap((detail) => {
+    if (!captureQuery) return [{ detail, matchedBoxLabel: "" }];
+
+    const matches = (value: string | null | undefined) => normalizeCaptureSearch(value).includes(captureQuery);
+    const box = detail.serial_numbers.find(({ serial_number, lot_number }) => matches(serial_number) || matches(lot_number));
+    const legacyLotMatches = matches(detail.lot_number);
+    const matchedBoxLabel = box
+      ? [box.serial_number && `Serie ${box.serial_number}`, box.lot_number && `Lote ${box.lot_number}`].filter(Boolean).join(" · ")
+      : legacyLotMatches ? `Lote ${detail.lot_number}` : "";
+    const matchesCapture = [
+      `Detalle #${detail.id}`,
+      detail.inspector_name,
+      toDateInputValue(detail.inspection_date),
+      detail.inspection_date ? formatDate(detail.inspection_date) : null,
+      detail.shift ? `Turno ${detail.shift}` : null,
+    ].some(matches);
+
+    return matchedBoxLabel || matchesCapture ? [{ detail, matchedBoxLabel }] : [];
+  });
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -89,6 +115,7 @@ export default function ReportModal({
     setStartDate("");
     setProblem("");
     setInspectionDetails([]);
+    setCaptureSearch("");
     setReportDetails(null);
     setError(null);
     setLoadError(null);
@@ -125,6 +152,7 @@ export default function ReportModal({
       setLoadError(null);
       setReportDetails(null);
       setInspectionDetails([]);
+      setCaptureSearch("");
       getInspectionReportDetails(reportId)
         .then((result) => {
           if (!active) return;
@@ -411,10 +439,27 @@ export default function ReportModal({
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                       <div>
                         <p className="text-sm font-semibold">Capturas del reporte</p>
-                        <p className="text-muted-foreground text-xs">{inspectionDetails.length === 1 ? "1 detalle registrado" : `${inspectionDetails.length} detalles registrados`}</p>
+                        <p className="text-muted-foreground text-xs" aria-live="polite">
+                          {captureQuery ? `${visibleCaptures.length} de ${inspectionDetails.length} capturas` : inspectionDetails.length === 1 ? "1 detalle registrado" : `${inspectionDetails.length} detalles registrados`}
+                        </p>
                       </div>
                       <Button variant="outline" size="sm" className="min-h-11" onClick={handleCreateInspectionDetail}><Plus className="mr-1.5 h-4 w-4" />Agregar captura</Button>
                     </div>
+
+                    {canSearchCaptures && (
+                      <div className="space-y-2">
+                        <Label htmlFor="report-capture-search">Buscar captura</Label>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Input id="report-capture-search" ref={captureSearchInput} className="min-h-11 min-w-0" placeholder="Inspector, fecha, turno, detalle, serie o lote" value={captureSearch} onChange={(event) => setCaptureSearch(event.target.value)} />
+                          {captureSearch && (
+                            <Button type="button" variant="outline" className="min-h-11" onClick={() => {
+                              setCaptureSearch("");
+                              captureSearchInput.current?.focus();
+                            }}>Limpiar búsqueda</Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {inspectionDetails.length === 0 ? (
                       <div className="border-border bg-muted/20 rounded-lg border border-dashed p-5 text-center">
@@ -422,14 +467,17 @@ export default function ReportModal({
                         <p className="text-muted-foreground mt-1 text-sm">Agrega el primer detalle para registrar cajas, piezas y defectos.</p>
                         <Button className="mt-4 min-h-11" size="sm" onClick={handleCreateInspectionDetail}>Agregar primera captura<ArrowRight className="ml-2 h-4 w-4" /></Button>
                       </div>
+                    ) : visibleCaptures.length === 0 ? (
+                      <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">No hay capturas que coincidan con la búsqueda.</p>
                     ) : (
                       <div className="space-y-2">
-                        {inspectionDetails.map((detail) => (
+                        {visibleCaptures.map(({ detail, matchedBoxLabel }) => (
                           <button key={detail.id} type="button" className="border-border bg-card hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none" onClick={() => handleViewInspectionDetail(detail.id)}>
                             <div className="min-w-0">
                               <p className="text-sm font-medium">Detalle #{detail.id}</p>
                               <p className="text-muted-foreground mt-0.5 truncate text-xs">{detail.serial_numbers.length > 0 ? `${detail.serial_numbers.length} caja(s) · ${detail.inspector_name}` : `Sin cajas · ${detail.inspector_name}`}</p>
                               <p className="text-muted-foreground mt-0.5 text-xs">{formatDate(detail.inspection_date)} · Turno {detail.shift || "-"}</p>
+                              {matchedBoxLabel && <p className="text-muted-foreground mt-0.5 break-words text-xs">{matchedBoxLabel}</p>}
                             </div>
                             <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">Abrir captura<ArrowRight className="h-4 w-4" /></span>
                           </button>

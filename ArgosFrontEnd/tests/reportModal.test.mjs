@@ -6,6 +6,8 @@ import { runInNewContext } from 'node:vm';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import ts from 'typescript';
+import { formatDateDisplay, toDateInputValue } from '../src/lib/dateTimeUtils.ts';
+import { isInspectorOnly, isManagerOrAbove } from '../src/lib/constants/roles.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const source = new URL('../src/app/(protected)/reportes-inspeccion/_components/ReportModal.tsx', import.meta.url);
@@ -13,15 +15,16 @@ const nativeRequire = createRequire(source);
 const controls = new Proxy({}, { get: (_, name) => name === '__esModule' ? true : ({ children, ...props }) => React.createElement(String(name), props, children) });
 const actions = {};
 const router = { push() {} };
+let roles = ['Inspector'];
 const mockedRequire = (name) => {
   if (name === 'react' || name === 'react/jsx-runtime') return nativeRequire(name);
   if (name === 'next/navigation') return { useRouter: () => router };
   if (name === 'next/link') return { __esModule: true, default: controls.Link };
   if (name === 'lucide-react') return controls;
   if (name.includes('/actions/reportes-inspeccion.actions')) return actions;
-  if (name.endsWith('/dateTimeUtils')) return { toDateInputValue: (value) => value || '', formatDateDisplay: (value) => value || '' };
-  if (name.endsWith('/userContext')) return { useUser: () => ({ user: { roles: ['Inspector'] } }) };
-  if (name.endsWith('/constants/roles')) return { isInspectorOnly: () => true };
+  if (name.endsWith('/dateTimeUtils')) return { toDateInputValue, formatDateDisplay };
+  if (name.endsWith('/userContext')) return { useUser: () => ({ user: { roles } }) };
+  if (name.endsWith('/constants/roles')) return { isInspectorOnly, isManagerOrAbove };
   if (name.startsWith('@/components/ui/')) return controls;
   return nativeRequire(name);
 };
@@ -124,4 +127,51 @@ test('saving failure preserves edit fields and loaded captures', async () => {
   assert.equal(root.root.findByProps({ id: 'startDate' }).props.value, '2026-12-02');
   assert.match(textOf(root), /Capturas del reporte/);
   await clean(root);
+});
+
+test('supervisors can find and open a capture by its data within the selected report', async () => {
+  const opened = [];
+  const push = router.push;
+  router.push = (path) => opened.push(path);
+  roles = ['Manager'];
+  actions.getInspectionReportDetails = async (id) => report(id, [
+    { id: 42, serial_numbers: [{ serial_number: 'XA-790', lot_number: 'LOTE-8' }], inspector_name: 'María Ruiz', inspection_date: '2026-12-30', shift: '2' },
+    { id: 57, serial_numbers: [], lot_number: 'HIST-1', inspector_name: 'Andrés Pérez', inspection_date: '2026-12-31', shift: '1' },
+  ]);
+  const root = await setup();
+  const changeSearch = (value) => act(async () => root.root.findByProps({ id: 'report-capture-search' }).props.onChange({ target: { value } }));
+  const displayedDetails = () => root.root.findAllByType('button').map((button) => button.findAllByType('p')[0].children.join(''));
+  try {
+    for (const query of ['maria', 'turno 2', '2026-12-30', 'detalle #42', 'xa-790', 'lote-8']) {
+      await changeSearch(query);
+      assert.deepEqual(displayedDetails(), ['Detalle #42']);
+    }
+    assert.match(textOf(root), /Serie XA-790 · Lote LOTE-8/);
+    await act(async () => root.root.findByType('button').props.onClick());
+    assert.deepEqual(opened, ['/detalles-inspeccion/42']);
+
+    await changeSearch('31-dic-2026');
+    assert.deepEqual(displayedDetails(), ['Detalle #57']);
+    await changeSearch('hist-1');
+    assert.match(textOf(root), /Lote HIST-1/);
+    await changeSearch('inexistente');
+    assert.match(textOf(root), /No hay capturas que coincidan con la búsqueda/);
+    await act(async () => root.root.findAllByType('Button').find((button) => button.props.children === 'Limpiar búsqueda').props.onClick());
+    assert.equal(root.root.findAllByType('button').length, 2);
+
+    await changeSearch('inexistente');
+    roles = ['Admin', 'Inspector'];
+    await act(async () => { root.update(React.createElement(ReportModal, props(2))); await wait(); });
+    assert.equal(root.root.findByProps({ id: 'report-capture-search' }).props.value, '');
+    assert.equal(root.root.findAllByType('button').length, 2);
+
+    roles = ['Inspector'];
+    await act(async () => root.update(React.createElement(ReportModal, props(2))));
+    assert.equal(root.root.findAllByProps({ id: 'report-capture-search' }).length, 0);
+    assert.equal(root.root.findAllByType('button').length, 2);
+  } finally {
+    roles = ['Inspector'];
+    router.push = push;
+    await clean(root);
+  }
 });
