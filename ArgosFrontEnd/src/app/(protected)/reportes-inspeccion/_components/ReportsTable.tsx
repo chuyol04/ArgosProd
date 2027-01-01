@@ -62,6 +62,7 @@ export default function ReportsTable({ initialData }: Props) {
   const [qSearch] = useUrlString("search");
   const [qLimit] = useUrlInt("limit", 10);
   const [qPage, setQPage] = useUrlInt("page", 1);
+  const [qWorkInstructionId] = useUrlInt("work_instruction_id", 0);
   const [qReportId] = useUrlInt("report_id", 0);
   const [qNewReport] = useUrlInt("new_report", 0);
   const setUrlParams = useUrlParams();
@@ -70,12 +71,14 @@ export default function ReportsTable({ initialData }: Props) {
   // Local draft so typing stays instant - the URL (and the server refetch it
   // triggers) only updates after the user pauses, instead of on every keystroke.
   const [searchInput, setSearchInput] = useState(qSearch);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (searchInput === qSearch) return;
     const timeout = setTimeout(() => {
       startNavigation(() => setUrlParams({ search: searchInput || null, page: null }));
     }, 350);
+    searchTimeout.current = timeout;
     return () => clearTimeout(timeout);
   }, [qSearch, searchInput, setUrlParams, startNavigation]);
 
@@ -100,8 +103,20 @@ export default function ReportsTable({ initialData }: Props) {
   }, [qNewReport, qReportId]);
 
   const handleSearch = () => {
+    clearTimeout(searchTimeout.current);
     startNavigation(() => setUrlParams({ search: searchInput || null, page: null }));
   };
+
+  const clearWorkInstructionFilter = () => {
+    clearTimeout(searchTimeout.current);
+    startNavigation(() => setUrlParams({ work_instruction_id: null, search: searchInput || null, page: null }));
+  };
+
+  const emptyMessage = qSearch
+    ? "No hay reportes que coincidan con la búsqueda"
+    : qWorkInstructionId
+      ? "No hay reportes para esta instrucción"
+      : "No hay reportes disponibles";
 
   // Map reports to table rows
   const tableRows = useMemo(
@@ -205,6 +220,14 @@ export default function ReportsTable({ initialData }: Props) {
               </div>
             </div>
           </div>
+          {qWorkInstructionId !== 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-muted-foreground text-sm">Instrucción de trabajo #{qWorkInstructionId}</p>
+              <Button type="button" variant="outline" className="min-h-11" disabled={isNavigating} onClick={clearWorkInstructionFilter}>
+                Quitar filtro de instrucción
+              </Button>
+            </div>
+          )}
           {isNavigating && <p className="text-muted-foreground text-sm" role="status">Actualizando reportes…</p>}
         </div>
 
@@ -295,7 +318,7 @@ export default function ReportsTable({ initialData }: Props) {
                 {tableRows.length === 0 && (
                   <tr>
                     <td className="text-muted-foreground p-8 text-center text-sm" colSpan={7}>
-                      No hay reportes que coincidan con la búsqueda.
+                      {emptyMessage}
                     </td>
                   </tr>
                 )}
@@ -366,8 +389,8 @@ export default function ReportsTable({ initialData }: Props) {
           ))}
           {tableRows.length === 0 && (
             <div className="border-border bg-muted/20 rounded-lg border border-dashed p-8 text-center">
-              <p className="text-foreground text-sm font-medium">{qSearch ? "No hay reportes que coincidan con la búsqueda" : "No hay reportes disponibles"}</p>
-              <p className="text-muted-foreground mt-1 text-sm">{qSearch ? "Prueba con otra pieza, servicio o cliente." : inspectorView ? "Inicia el trabajo que tu supervisor ya preparó." : "Crea un reporte para comenzar la captura de inspección."}</p>
+              <p className="text-foreground text-sm font-medium">{emptyMessage}</p>
+              <p className="text-muted-foreground mt-1 text-sm">{qSearch ? "Prueba con otra pieza, servicio o cliente." : qWorkInstructionId ? "Quita el filtro para consultar reportes de otras instrucciones." : inspectorView ? "Inicia el trabajo que tu supervisor ya preparó." : "Crea un reporte para comenzar la captura de inspección."}</p>
               <Button className="mt-4 min-h-11" onClick={() => openModal("create")}><Plus className="mr-2 h-4 w-4" />{inspectorView ? "Iniciar trabajo" : "Nuevo reporte"}</Button>
             </div>
           )}

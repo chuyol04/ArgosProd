@@ -4,7 +4,7 @@
 
 **Continuidad:** UI/UX-7.3.4 está integrada en `main` en `4e595b7`. El propietario aceptó para la integración el riesgo de pérdida de borrador en recorridos Atrás no cancelables. Sigue pendiente la [matriz autenticada y física](docs/UI_UX_7_PROGRESS.md#próxima-validación-de-uiux-73). El propietario informó que no disponía de entorno móvil aislado ni de cuentas de prueba. El despliegue de este SHA no se ha verificado. [Integración en el Issue #2](https://github.com/chuyol04/ArgosProd/issues/2#issuecomment-7835644309).
 
-El [cambio técnico](docs/UI_UX_ROADMAP.md#optimización-técnica--herramientas-con-bun) de Bun 1.5.0 está integrado en `main` en `f800947`. El propietario confirmó que probó esta versión en sus dispositivos y que pasó. Docker conserva Node.js y el frontend conserva ESLint y TypeScript. El siguiente trabajo de producto es [Preparación y seguimiento de Admin y Manager](docs/UI_UX_ROADMAP.md#preparación-y-seguimiento-de-admin-y-manager). Las secciones siguientes son históricas.
+El [cambio técnico](docs/UI_UX_ROADMAP.md#optimización-técnica--herramientas-con-bun) de Bun 1.5.0 está integrado en `main` en `f800947`. El propietario confirmó que probó esta versión en sus dispositivos y que pasó. Docker conserva Node.js y el frontend conserva ESLint y TypeScript. En [Preparación y seguimiento de Admin y Manager](docs/UI_UX_ROADMAP.md#preparación-y-seguimiento-de-admin-y-manager), la recuperación de una instrucción creada con pendientes se integró en `37cc48b` con aprobación del propietario. El siguiente incremento hace visible y removible el filtro de instrucción en Reportes. Las secciones siguientes son históricas.
 
 ## 1. Estado general
 

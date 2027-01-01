@@ -163,7 +163,7 @@ export default function Home({ latestReport, latestReportError }: Props) {
                                 <Link href="/instrucciones-trabajo"><ClipboardCheck aria-hidden="true" />Preparar instrucciones</Link>
                             </Button>
                             <Button asChild variant="outline" size="lg" className="min-h-11">
-                                <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes activos</Link>
+                                <Link href="/reportes-inspeccion"><FileText aria-hidden="true" />Ver reportes</Link>
                             </Button>
                         </div>
                     </div>

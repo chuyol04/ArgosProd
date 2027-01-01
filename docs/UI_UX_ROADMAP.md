@@ -164,8 +164,9 @@ El propietario confirmó la revisión manual de la versión `f800947` en sus dis
 
 - **Preparación.** Inicio enlaza a Instrucciones de trabajo. Allí se define servicio, pieza, fecha de inicio de la contención, modalidad, defectos, colaboradores y documentos. Los permisos siguen dependiendo del rol y del alcance de cliente.
 - **Seguimiento.** Inicio enlaza a Reportes, que agrupa las capturas por instrucción. Los detalles siguen siendo la entrada para revisar o corregir una jornada. La bandeja no tiene un estado operativo explícito de reporte activo, cerrado o pendiente de revisión.
-- **Primera corrección.** Si se crea una IT pero una operación posterior falla, mostrar su ID y los colaboradores, defectos o documentos cuyo guardado no se confirmó. Abrir esa IT para completar lo pendiente desde el formulario de edición. Verificar con ambos roles y un fallo controlado que quede una sola instrucción.
-- **Siguiente observación.** Medir qué enlace o dato falta para pasar de una IT preparada a sus reportes y encontrar una captura para corregir. Priorizar cambios en las pantallas existentes antes de ampliar estados o contratos.
+- **Recuperación de una IT creada.** Integrada en `main` en [`37cc48b`](https://github.com/chuyol04/ArgosProd/pull/4) con aprobación del propietario. Si se crea una IT pero falla un paso posterior, se muestra su ID y lo que no se pudo confirmar. Desde ese aviso se abre el registro existente para completar lo pendiente.
+- **Seguimiento por instrucción.** La bandeja identifica el filtro que aplica el enlace «Ver reportes» de una IT. Al quitarlo se vuelve a la primera página y se conserva la búsqueda, las filas por página y el cliente seleccionado. Falta comprobarlo manualmente en el recorrido de Admin y Manager.
+- **Siguiente observación.** Medir el recorrido desde «Ver reportes» hasta encontrar y abrir la captura a corregir. Priorizar cambios en las pantallas existentes antes de ampliar estados o contratos.
 
 ## Optimización técnica — herramientas con Bun
 
